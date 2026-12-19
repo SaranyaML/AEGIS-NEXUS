@@ -1,7 +1,14 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
+  BoundingSphere,
   Cartesian2,
   Cartesian3,
+  ClockRange,
+  Credit,
+  EllipsoidTerrainProvider,
+  HeadingPitchRange,
+  UrlTemplateImageryProvider,
+  WebMercatorTilingScheme,
   Cartographic,
   Color,
   GeoJsonDataSource,
@@ -21,7 +28,7 @@ import {
   Viewer,
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { CESIUM_ION_TOKEN, HAS_ION, HOME_VIEW } from '../../config/globe.js';
+import { CESIUM_ION_TOKEN, HAS_ION, HOME_VIEW, NIGHT_LIGHTS, RADAR, getBaseLayer } from '../../config/globe.js';
 
 if (HAS_ION) Ion.defaultAccessToken = CESIUM_ION_TOKEN;
 
@@ -30,18 +37,32 @@ const FROST = Color.fromCssColorString('#6CA6D9');
 const NAVY = Color.fromCssColorString('#0B1726');
 const WARN = Color.fromCssColorString('#F2B84B');
 const STEEL = Color.fromCssColorString('#1D3552');
+/** Below this camera height (m) the globe shows daylight imagery instead of the real night side. */
+const CLOSE_UP_HEIGHT = 4_500_000;
 
-/** Outline/fill colours that stay readable on light (OSM) and dark (satellite) imagery. */
+/** Outline/fill colours that stay readable on light (street map) and dark (satellite) imagery. */
 const boundaryStyle = (imagery) =>
-  imagery === 'osm'
-    ? { line: STEEL, fill: FROST.withAlpha(0.22) }
-    : { line: ICE, fill: FROST.withAlpha(0.16) };
+  getBaseLayer(imagery).dark
+    ? { line: ICE, fill: FROST.withAlpha(0.16) }
+    : { line: STEEL, fill: FROST.withAlpha(0.22) };
 
-function createImageryLayer(id) {
-  if (id === 'satellite' && HAS_ION) {
+/** XYZ tile provider in Web Mercator with a visible credit. */
+const xyzProvider = ({ url, maximumLevel, credit }) =>
+  new UrlTemplateImageryProvider({
+    url,
+    maximumLevel,
+    tilingScheme: new WebMercatorTilingScheme(),
+    credit: new Credit(credit, true),
+  });
+
+function createBaseLayer(id) {
+  const cfg = getBaseLayer(id);
+  if (cfg.id === 'ion') {
+    if (!HAS_ION) return createBaseLayer('sentinel');
     return ImageryLayer.fromWorldImagery({ style: IonWorldImageryStyle.AERIAL_WITH_LABELS });
   }
-  return new ImageryLayer(new OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }));
+  if (cfg.id === 'osm') return new ImageryLayer(new OpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' }));
+  return new ImageryLayer(xyzProvider(cfg));
 }
 
 /**
@@ -56,15 +77,38 @@ function createImageryLayer(id) {
  * Ref methods: home(), zoomIn(), zoomOut()
  */
 const GlobeViewer = forwardRef(function GlobeViewer(
-  { imagery = 'osm', place, showBoundary, pickedPoint, onPick, onReady, reduceMotion, markers, route },
+  {
+    imagery = 'sentinel',
+    terrain = true,
+    lighting = true,
+    nightLights = true,
+    radarPath = null,
+    spin = false,
+    place,
+    showBoundary,
+    pickedPoint,
+    onPick,
+    onReady,
+    onStatus,
+    onImageryError,
+    reduceMotion,
+    markers,
+    route,
+  },
   ref
 ) {
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
   const onPickRef = useRef(onPick);
+  const onStatusRef = useRef(onStatus);
+  const onImageryErrorRef = useRef(onImageryError);
+  const spinRef = useRef(spin);
   const [error, setError] = useState(null);
   const [ready, setReady] = useState(false);
   onPickRef.current = onPick;
+  onStatusRef.current = onStatus;
+  onImageryErrorRef.current = onImageryError;
+  spinRef.current = spin && !reduceMotion;
 
   const flyDuration = reduceMotion ? 0 : 2;
 
@@ -74,7 +118,6 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     try {
       viewer = new Viewer(containerRef.current, {
         baseLayer: false,
-        terrain: HAS_ION ? Terrain.fromWorldTerrain() : undefined,
         animation: false,
         timeline: false,
         baseLayerPicker: false,
@@ -85,8 +128,10 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         fullscreenButton: false,
         infoBox: false,
         selectionIndicator: false,
-        requestRenderMode: true, // render only when something changes — saves GPU/battery
-        maximumRenderTimeChange: Infinity,
+        // Render only when something changes (saves GPU/battery); re-render each simulated
+        // minute so the real-time sun position and day/night terminator stay current.
+        requestRenderMode: true,
+        maximumRenderTimeChange: 60,
       });
     } catch (err) {
       setError(
@@ -99,11 +144,37 @@ const GlobeViewer = forwardRef(function GlobeViewer(
 
     viewerRef.current = viewer;
     if (import.meta.env.DEV) window.__aegisViewer = viewer; // debugging aid, dev builds only
-    const { scene, camera } = viewer;
+    const { scene, camera, clock } = viewer;
+
+    // Real-time clock → the sun is where it actually is right now.
+    clock.currentTime = JulianDate.now();
+    clock.multiplier = 1;
+    clock.clockRange = ClockRange.UNBOUNDED;
+    clock.shouldAnimate = true;
+
+    // Physically based atmosphere: blue rim, ground haze and sun-driven lighting.
     scene.globe.baseColor = NAVY;
-    scene.globe.enableLighting = false;
+    scene.skyAtmosphere.show = true;
+    scene.globe.showGroundAtmosphere = true;
+    scene.globe.dynamicAtmosphereLighting = true;
+    scene.globe.dynamicAtmosphereLightingFromSun = true;
     scene.fog.enabled = true;
+    scene.globe.depthTestAgainstTerrain = false;
     camera.setView({ destination: Cartesian3.fromDegrees(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.height) });
+
+    // Streaming status (tiles still loading) for the loading indicator.
+    const removeProgress = scene.globe.tileLoadProgressEvent.addEventListener((queued) =>
+      onStatusRef.current?.({ loadingTiles: queued })
+    );
+    scene.globe.tileCacheSize = 400; // keep more tiles in memory → smoother revisits
+
+    // Optional slow rotation of the whole-Earth view.
+    const removeTick = clock.onTick.addEventListener(() => {
+      if (spinRef.current && camera.positionCartographic.height > 6_000_000) {
+        camera.rotate(Cartesian3.UNIT_Z, -0.0008);
+        scene.requestRender();
+      }
+    });
 
     const handler = new ScreenSpaceEventHandler(scene.canvas);
     handler.setInputAction((click) => {
@@ -119,6 +190,8 @@ const GlobeViewer = forwardRef(function GlobeViewer(
 
     return () => {
       handler.destroy();
+      removeProgress();
+      removeTick();
       if (!viewer.isDestroyed()) viewer.destroy();
       viewerRef.current = null;
       setReady(false);
@@ -126,14 +199,102 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ---- Imagery ----
+  // ---- Base imagery (bottom layer), with failure detection for graceful fallback ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer) return undefined;
+    const layer = createBaseLayer(imagery);
+    viewer.imageryLayers.add(layer, 0);
+    let errors = 0;
+    let reported = false;
+    let removeError = () => {};
+    const watch = (provider) => {
+      removeError = provider.errorEvent.addEventListener(() => {
+        errors += 1;
+        if (errors >= 12 && !reported) {
+          reported = true;
+          onImageryErrorRef.current?.(imagery);
+        }
+      });
+    };
+    if (layer.ready) watch(layer.imageryProvider);
+    else layer.readyEvent.addEventListener((provider) => watch(provider));
+    layer.errorEvent.addEventListener(() => !reported && ((reported = true), onImageryErrorRef.current?.(imagery)));
+    viewer.scene.requestRender();
+    return () => {
+      removeError();
+      if (!viewer.isDestroyed()) {
+        viewer.imageryLayers.remove(layer, true);
+        viewer.scene.requestRender();
+      }
+    };
+  }, [imagery, ready]);
+
+  // ---- Real 3D terrain (Cesium World Terrain) when a token is configured ----
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!ready || !viewer) return;
-    viewer.imageryLayers.removeAll();
-    viewer.imageryLayers.add(createImageryLayer(imagery));
+    if (HAS_ION && terrain) viewer.scene.setTerrain(Terrain.fromWorldTerrain({ requestVertexNormals: true }));
+    else viewer.scene.terrainProvider = new EllipsoidTerrainProvider();
     viewer.scene.requestRender();
-  }, [imagery, ready]);
+  }, [terrain, ready]);
+
+  // ---- Track whether the camera is close to the ground ----
+  // Whole-Earth views show the real day/night state; close-up views (country, state, city)
+  // switch to daylight satellite imagery so places can be explored at any hour.
+  const [closeUp, setCloseUp] = useState(false);
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer) return undefined;
+    const { camera } = viewer;
+    camera.percentageChanged = 0.05;
+    const update = () => setCloseUp(camera.positionCartographic.height < CLOSE_UP_HEIGHT);
+    update();
+    return camera.changed.addEventListener(update);
+  }, [ready]);
+  const dayNight = lighting && !closeUp;
+
+  // ---- Day/night lighting from the real sun position ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer) return;
+    viewer.scene.globe.enableLighting = dayNight;
+    viewer.scene.requestRender();
+    onStatusRef.current?.({ dayNight, closeUp });
+  }, [dayNight, closeUp, ready]);
+
+  // ---- City lights on the night side (NASA Black Marble) ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer || !nightLights || !dayNight) return undefined;
+    const layer = new ImageryLayer(xyzProvider(NIGHT_LIGHTS), { dayAlpha: 0.0, nightAlpha: 1.0, brightness: 1.6 });
+    viewer.imageryLayers.add(layer);
+    viewer.scene.requestRender();
+    return () => {
+      if (!viewer.isDestroyed()) {
+        viewer.imageryLayers.remove(layer, true);
+        viewer.scene.requestRender();
+      }
+    };
+  }, [nightLights, dayNight, ready]);
+
+  // ---- Precipitation radar overlay (RainViewer), semi-transparent over the imagery ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer || !radarPath) return undefined;
+    const layer = new ImageryLayer(
+      xyzProvider({ url: `${radarPath}/256/{z}/{x}/{y}/2/1_1.png`, maximumLevel: RADAR.maximumLevel, credit: RADAR.credit }),
+      { alpha: 0.75 }
+    );
+    viewer.imageryLayers.add(layer);
+    viewer.scene.requestRender();
+    return () => {
+      if (!viewer.isDestroyed()) {
+        viewer.imageryLayers.remove(layer, true);
+        viewer.scene.requestRender();
+      }
+    };
+  }, [radarPath, ready]);
 
   // ---- Fly to the selected place ----
   useEffect(() => {
@@ -302,7 +463,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       polyline: {
         positions,
         width: 4,
-        material: imagery === 'osm' ? STEEL : ICE,
+        material: getBaseLayer(imagery).dark ? ICE : STEEL,
         clampToGround: HAS_ION,
       },
     });
@@ -342,6 +503,22 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         if (!v) return;
         v.camera.zoomIn(v.camera.positionCartographic.height * 0.4);
         v.scene.requestRender();
+      },
+      /** Toggle between a straight-down view and a 50° tilted view of the same point (shows terrain relief). */
+      tilt() {
+        const v = viewerRef.current;
+        if (!v) return;
+        const { camera, scene } = v;
+        const canvas = scene.canvas;
+        const ray = camera.getPickRay(new Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2));
+        const center = ray && scene.globe.pick(ray, scene);
+        if (!center) return;
+        const range = Cartesian3.distance(camera.positionWC, center);
+        const tilted = camera.pitch > CesiumMath.toRadians(-60);
+        camera.flyToBoundingSphere(new BoundingSphere(center, 0), {
+          offset: new HeadingPitchRange(camera.heading, CesiumMath.toRadians(tilted ? -89.9 : -40), range),
+          duration: flyDuration,
+        });
       },
       zoomOut() {
         const v = viewerRef.current;

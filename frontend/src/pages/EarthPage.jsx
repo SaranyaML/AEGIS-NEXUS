@@ -10,7 +10,6 @@ import {
   Copy,
   Crosshair,
   House,
-  Layers,
   LoaderCircle,
   MapPin,
   Minus,
@@ -21,10 +20,11 @@ import {
   X,
 } from 'lucide-react';
 import GlobeViewer from '../components/globe/GlobeViewer.jsx';
+import LayerPanel from '../components/globe/LayerPanel.jsx';
 import DataBadge from '../components/ui/DataBadge.jsx';
 import { searchPlaces } from '../services/geocoding.js';
 import { getElevation, ELEVATION_SOURCE } from '../services/elevation.js';
-import { DEFAULT_IMAGERY, HAS_ION, IMAGERY_OPTIONS } from '../config/globe.js';
+import { DEFAULT_LAYERS, HAS_ION, NIGHT_LIGHTS, RADAR, getBaseLayer } from '../config/globe.js';
 import { usePreferences } from '../context/PreferencesContext.jsx';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
@@ -116,36 +116,95 @@ export default function EarthPage() {
   const [search, setSearch] = useState({ status: 'idle', results: [], error: null });
   const [place, setPlace] = useState(null);
   const [picked, setPicked] = useState(null);
-  const [showBoundary, setShowBoundary] = useState(true);
-  const [savedImagery, setImagery] = useLocalStorage('aegis.globe.imagery', DEFAULT_IMAGERY);
-  const imagery = !HAS_ION && savedImagery === 'satellite' ? 'osm' : savedImagery;
+  // Layer settings, saved on this device (merged with defaults so new layers get sensible values).
+  const [savedLayers, setSavedLayers] = useLocalStorage('aegis.globe.layers', DEFAULT_LAYERS);
+  const layers = { ...DEFAULT_LAYERS, ...savedLayers };
+  if (getBaseLayer(layers.base).requiresIon && !HAS_ION) layers.base = DEFAULT_LAYERS.base;
+  const setLayer = (key, value) => setSavedLayers((l) => ({ ...DEFAULT_LAYERS, ...l, [key]: value }));
+  const imagery = layers.base;
+  const showBoundary = layers.boundaries;
+  const setShowBoundary = (v) => setLayer('boundaries', v);
 
-  // Risk layer (?layer=risk): watched locations coloured by their current risk level.
+  const [globeStatus, setStatusState] = useState({ loadingTiles: 0, dayNight: false, closeUp: false });
+  const setGlobeStatus = (s) => setStatusState((prev) => ({ ...prev, ...s }));
+  const [tokenNoticeHidden, setTokenNoticeHidden] = useState(() => sessionStorage.getItem('aegis.tokenNotice') === 'hidden');
+
+  // Graceful fallback when an imagery provider fails: Sentinel-2 → NASA Blue Marble → street map.
+  const onImageryError = (failedId) => {
+    const next = { sentinel: 'bluemarble', ion: 'sentinel', bluemarble: 'osm' }[failedId];
+    const failed = getBaseLayer(failedId).label;
+    if (next) {
+      setLayer('base', next);
+      toast.show(`${failed} is not loading. Switched to ${getBaseLayer(next).label}.`, 'error', 7000);
+    } else {
+      toast.show(`${failed} is not loading. Check your internet connection.`, 'error', 7000);
+    }
+  };
+
+  // Precipitation radar (RainViewer): latest radar frame, refreshed every 10 minutes while enabled.
+  const [radar, setRadar] = useState(null);
+  useEffect(() => {
+    if (!layers.radar) {
+      setRadar(null);
+      return undefined;
+    }
+    let alive = true;
+    const load = () =>
+      fetch(RADAR.metadataUrl)
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        .then((m) => {
+          const frame = m.radar?.past?.[m.radar.past.length - 1];
+          if (alive && frame) setRadar({ path: `${m.host}${frame.path}`, time: new Date(frame.time * 1000) });
+        })
+        .catch(() => {
+          if (alive) {
+            setRadar(null);
+            toast.show('Precipitation radar is unavailable right now.', 'error');
+            setLayer('radar', false);
+          }
+        });
+    load();
+    const id = setInterval(load, 10 * 60 * 1000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layers.radar]);
+
+  // Risk layer (?layer=risk from JARVIS, or the layer panel): watched locations by risk level.
   const { items: intelItems } = useIntelligence();
-  const riskLayer = params.get('layer') === 'risk';
+  const riskLayer = params.get('layer') === 'risk' || layers.risk;
   const setRiskLayer = (on) => {
-    const next = new URLSearchParams(params);
-    if (on) next.set('layer', 'risk');
-    else next.delete('layer');
-    setParams(next);
+    setLayer('risk', on);
+    if (!on && params.get('layer') === 'risk') {
+      const next = new URLSearchParams(params);
+      next.delete('layer');
+      setParams(next);
+    }
   };
   const markers = useMemo(() => {
-    if (!riskLayer) return [];
+    if (!riskLayer && !layers.temperature) return [];
     const css = getComputedStyle(document.documentElement);
     return intelItems
       .filter((i) => i.result?.ok)
       .map((i) => {
         const a = i.result.assessment;
         const level = RISK_LEVELS.find((l) => l.id === a.level.id);
+        const parts = [i.name];
+        if (riskLayer) parts.push(`${a.level.label} ${a.score}`);
+        if (layers.temperature && typeof a.current.temperature === 'number') parts.push(`${Math.round(a.current.temperature)}°C`);
         return {
           id: i.id,
           lat: i.result.lat,
           lon: i.result.lon,
-          label: `${i.name} · ${a.level.label} ${a.score}`,
-          color: css.getPropertyValue(level.color.replace(/var\((.*)\)/, '$1')).trim() || '#6CA6D9',
+          label: parts.join(' · '),
+          color: riskLayer ? css.getPropertyValue(level.color.replace(/var\((.*)\)/, '$1')).trim() || '#6CA6D9' : '#B9E8F5',
         };
       });
-  }, [riskLayer, intelItems]);
+  }, [riskLayer, layers.temperature, intelItems]);
+
+  const base = getBaseLayer(imagery);
 
   const placeElevation = useElevation(place);
   const pickedElevation = useElevation(picked);
@@ -203,13 +262,46 @@ export default function EarthPage() {
         <GlobeViewer
           ref={globeRef}
           imagery={imagery}
+          terrain={layers.terrain}
+          lighting={layers.lighting}
+          nightLights={layers.nightLights}
+          spin={layers.spin && !place}
+          radarPath={layers.radar ? radar?.path : null}
           place={place}
           showBoundary={showBoundary}
           pickedPoint={picked}
           onPick={setPicked}
+          onStatus={setGlobeStatus}
+          onImageryError={onImageryError}
           reduceMotion={reduceMotion}
           markers={markers}
         />
+
+        {globeStatus.loadingTiles > 0 && (
+          <div className="globe-loading" role="status" aria-live="polite">
+            <LoaderCircle size={14} className="spin" aria-hidden="true" /> Streaming imagery · {globeStatus.loadingTiles} tiles
+          </div>
+        )}
+
+        {!HAS_ION && !tokenNoticeHidden && (
+          <div className="globe-notice" role="note">
+            <p>
+              <strong>3D terrain is off.</strong> Showing real Sentinel-2 satellite imagery on a smooth globe. Add a free
+              Cesium ion token as <code>VITE_CESIUM_ION_TOKEN</code> in <code>frontend/.env.local</code> to enable Cesium
+              World Terrain and Cesium satellite imagery.
+            </p>
+            <button
+              className="icon-btn icon-btn-sm"
+              aria-label="Dismiss terrain notice"
+              onClick={() => {
+                sessionStorage.setItem('aegis.tokenNotice', 'hidden');
+                setTokenNoticeHidden(true);
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
 
         {riskLayer && (
           <div className="globe-legend" aria-label="Risk layer legend">
@@ -237,26 +329,20 @@ export default function EarthPage() {
             <button className="icon-btn" onClick={() => globeRef.current?.zoomOut()} aria-label="Zoom out" title="Zoom out">
               <Minus size={18} />
             </button>
+            <button className="icon-btn" onClick={() => globeRef.current?.tilt()} aria-label="Tilt camera" title="Tilt / top-down view">
+              <Mountain size={18} />
+            </button>
             <button className="icon-btn" onClick={() => globeRef.current?.home()} aria-label="Reset view" title="Reset view">
               <House size={18} />
             </button>
           </div>
-          <label className="globe-control-group glass globe-layer-select">
-            <input type="checkbox" checked={riskLayer} onChange={(e) => setRiskLayer(e.target.checked)} />
-            <span>Risk layer</span>
-          </label>
-          <label className="globe-control-group glass globe-layer-select">
-            <Layers size={16} aria-hidden="true" />
-            <span className="sr-only">Map imagery</span>
-            <select value={imagery} onChange={(e) => setImagery(e.target.value)}>
-              {IMAGERY_OPTIONS.map((o) => (
-                <option key={o.id} value={o.id} disabled={o.requiresIon && !HAS_ION}>
-                  {o.label}
-                  {o.requiresIon && !HAS_ION ? ' (needs token)' : ''}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LayerPanel
+            layers={layers}
+            setLayer={setLayer}
+            riskOn={riskLayer}
+            setRiskOn={setRiskLayer}
+            radarInfo={radar ? `Radar frame ${radar.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : null}
+          />
         </div>
       </div>
 
@@ -421,9 +507,21 @@ export default function EarthPage() {
             <li>Elevation: {ELEVATION_SOURCE}</li>
             <li>Weather: Open-Meteo (CC BY 4.0) · Risk: AEGIS rule-based engine v1</li>
             <li>
-              Imagery: {IMAGERY_OPTIONS.find((o) => o.id === imagery)?.credit}
-              {!HAS_ION && ' · 3D terrain off (no Cesium ion token)'}
+              Imagery: {base.credit} <DataBadge kind={base.dark ? 'composite' : 'live'} title={base.note} />
             </li>
+            <li>Terrain: {HAS_ION && layers.terrain ? 'Cesium World Terrain (Cesium ion)' : 'off — smooth globe (no Cesium ion token)'}</li>
+            {layers.lighting && (
+              <li>
+                Lighting: real-time sun position (CesiumJS){globeStatus.closeUp ? ' — paused while zoomed in (daylight imagery)' : ''}
+              </li>
+            )}
+            {globeStatus.dayNight && layers.nightLights && <li>Night side: {NIGHT_LIGHTS.credit}</li>}
+            {layers.radar && radar && (
+              <li>
+                {RADAR.credit}, frame {radar.time.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{' '}
+                <DataBadge kind="live" />
+              </li>
+            )}
           </ul>
         </footer>
       </aside>

@@ -6,6 +6,7 @@ const KINDS = {
   live: { cls: 'badge-success', text: 'Live data' },
   forecast: { cls: 'badge-success', text: 'Forecast' },
   historical: { cls: '', text: 'Historical' },
+  composite: { cls: '', text: 'Satellite composite' },
   'rule-based': { cls: '', text: 'Rule-based estimate' },
   estimate: { cls: 'badge-warning', text: 'Estimate' },
   demo: { cls: 'badge-warning', text: 'Demo data' },
