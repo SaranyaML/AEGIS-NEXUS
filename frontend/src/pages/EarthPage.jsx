@@ -257,6 +257,7 @@ export default function EarthPage() {
 
   return (
     <div className="earth-layout">
+      <h1 className="sr-only">3D Earth Intelligence{place ? ` — ${place.name}` : ''}</h1>
       <div className="earth-stage">
         <GlobeViewer
           ref={globeRef}

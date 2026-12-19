@@ -39,9 +39,11 @@
 .budget-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .total-row th, .total-row td { font-weight: 500; border-top: 2px solid var(--border-strong); }
-.assumptions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
-.assump { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-subtle); }
-.assump .field { height: 34px; }
+.assumptions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); min-width: 0; }
+.assump { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); color: var(--text-subtle); min-width: 0; }
+/* Number inputs have a wide intrinsic size; let them shrink to the grid column. */
+.assump .field { height: 34px; width: 100%; min-width: 0; }
+.budget-grid > *, .chart-grid > * { min-width: 0; }
 .section-title svg { vertical-align: -3px; margin-right: 4px; }
 
 /* Christmas */

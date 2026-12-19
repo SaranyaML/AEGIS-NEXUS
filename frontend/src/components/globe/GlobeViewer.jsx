@@ -177,6 +177,11 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       }
     });
 
+    // Accessibility: Cesium's logo image has a title but no alt text.
+    viewer.cesiumWidget.creditContainer.querySelectorAll('img').forEach((img) => {
+      img.alt = img.title || 'Cesium';
+    });
+
     // Preview mode: no camera input (page scroll and clicks pass through to the surrounding link).
     if (!interactive) scene.screenSpaceCameraController.enableInputs = false;
 

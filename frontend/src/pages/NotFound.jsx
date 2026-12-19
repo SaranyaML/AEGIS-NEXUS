@@ -5,6 +5,7 @@ import EmptyState from '../components/ui/EmptyState.jsx';
 export default function NotFound() {
   return (
     <div className="page">
+      <h1 className="sr-only">Page not found</h1>
       <section className="glass panel">
         <EmptyState
           icon={MapPinOff}
