@@ -29,6 +29,7 @@ import {
 } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import { CESIUM_ION_TOKEN, HAS_ION, HOME_VIEW, NIGHT_LIGHTS, RADAR, getBaseLayer } from '../../config/globe.js';
+import { createHillshadeProvider, createTerrariumTerrain } from './terrariumTerrain.js';
 
 if (HAS_ION) Ion.defaultAccessToken = CESIUM_ION_TOKEN;
 
@@ -80,6 +81,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
   {
     imagery = 'sentinel',
     terrain = true,
+    relief = true,
     lighting = true,
     nightLights = true,
     radarPath = null,
@@ -95,6 +97,8 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     markers,
     route,
     interactive = true,
+    frameOffset = 0, // metres to shift the camera sideways, e.g. to place the Earth right of a HUD
+    homeHeight = HOME_VIEW.height,
   },
   ref
 ) {
@@ -161,7 +165,8 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     scene.globe.dynamicAtmosphereLightingFromSun = true;
     scene.fog.enabled = true;
     scene.globe.depthTestAgainstTerrain = false;
-    camera.setView({ destination: Cartesian3.fromDegrees(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.height) });
+    camera.setView({ destination: Cartesian3.fromDegrees(HOME_VIEW.lon, HOME_VIEW.lat, homeHeight) });
+    if (frameOffset) camera.moveLeft(frameOffset);
 
     // Streaming status (tiles still loading) for the loading indicator.
     const removeProgress = scene.globe.tileLoadProgressEvent.addEventListener((queued) =>
@@ -243,8 +248,9 @@ const GlobeViewer = forwardRef(function GlobeViewer(
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!ready || !viewer) return;
-    if (HAS_ION && terrain) viewer.scene.setTerrain(Terrain.fromWorldTerrain({ requestVertexNormals: true }));
-    else viewer.scene.terrainProvider = new EllipsoidTerrainProvider();
+    if (!terrain) viewer.scene.terrainProvider = new EllipsoidTerrainProvider();
+    else if (HAS_ION) viewer.scene.setTerrain(Terrain.fromWorldTerrain({ requestVertexNormals: true }));
+    else viewer.scene.terrainProvider = createTerrariumTerrain(); // real elevation, no key needed
     viewer.scene.requestRender();
   }, [terrain, ready]);
 
@@ -263,7 +269,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
   }, [ready]);
   const dayNight = lighting && !closeUp;
 
-  // ---- Day/night lighting from the real sun position ----
+  // ---- Day/night lighting from the real sun position (whole-Earth view) ----
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!ready || !viewer) return;
@@ -271,6 +277,21 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     viewer.scene.requestRender();
     onStatusRef.current?.({ dayNight, closeUp });
   }, [dayNight, closeUp, ready]);
+
+  // ---- Relief shading computed from real terrain normals (makes mountains read in 3D) ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer || !terrain || !relief) return undefined;
+    const layer = new ImageryLayer(createHillshadeProvider(), { alpha: 1 });
+    viewer.imageryLayers.add(layer, Math.min(1, viewer.imageryLayers.length)); // just above the base map
+    viewer.scene.requestRender();
+    return () => {
+      if (!viewer.isDestroyed()) {
+        viewer.imageryLayers.remove(layer, true);
+        viewer.scene.requestRender();
+      }
+    };
+  }, [terrain, relief, imagery, ready]);
 
   // ---- City lights on the night side (NASA Black Marble) ----
   useEffect(() => {
@@ -341,7 +362,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         color: ICE,
         outlineColor: NAVY,
         outlineWidth: 2,
-        heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+        heightReference: HeightReference.CLAMP_TO_GROUND,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
       label: {
@@ -353,7 +374,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         style: LabelStyle.FILL_AND_OUTLINE,
         verticalOrigin: VerticalOrigin.BOTTOM,
         pixelOffset: new Cartesian2(0, -14),
-        heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+        heightReference: HeightReference.CLAMP_TO_GROUND,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
     });
@@ -361,7 +382,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     if (place.boundary && showBoundary) {
       // With 3D terrain, geometry must be draped on the ground. Without terrain the surface
       // is the smooth ellipsoid, so plain geometry at height 0 is exact and renders everywhere.
-      const clamp = HAS_ION;
+      const clamp = terrain;
       const style = boundaryStyle(imagery);
       GeoJsonDataSource.load(place.boundary, {
         fill: style.fill,
@@ -401,7 +422,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       if (dataSource) viewer.dataSources.remove(dataSource, true);
       viewer.scene.requestRender();
     };
-  }, [place, showBoundary, imagery, ready]);
+  }, [place, showBoundary, imagery, terrain, ready]);
 
   // ---- Clicked-point marker ----
   useEffect(() => {
@@ -414,7 +435,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         color: WARN,
         outlineColor: NAVY,
         outlineWidth: 2,
-        heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+        heightReference: HeightReference.CLAMP_TO_GROUND,
         disableDepthTestDistance: Number.POSITIVE_INFINITY,
       },
     });
@@ -438,7 +459,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
           color: Color.fromCssColorString(m.color),
           outlineColor: NAVY,
           outlineWidth: 2,
-          heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+          heightReference: HeightReference.CLAMP_TO_GROUND,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
         label: m.label
@@ -451,7 +472,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
               style: LabelStyle.FILL_AND_OUTLINE,
               verticalOrigin: VerticalOrigin.BOTTOM,
               pixelOffset: new Cartesian2(0, -16),
-              heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+              heightReference: HeightReference.CLAMP_TO_GROUND,
               disableDepthTestDistance: Number.POSITIVE_INFINITY,
             }
           : undefined,
@@ -475,7 +496,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         positions,
         width: 4,
         material: getBaseLayer(imagery).dark ? ICE : STEEL,
-        clampToGround: HAS_ION,
+        clampToGround: terrain,
       },
     });
     const lons = route.map((p) => p[0]);
@@ -497,7 +518,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       viewer.entities.remove(line);
       viewer.scene.requestRender();
     };
-  }, [route, imagery, ready, flyDuration]);
+  }, [route, imagery, terrain, ready, flyDuration]);
 
   // ---- Imperative camera controls (used by on-screen, keyboard-accessible buttons) ----
   useImperativeHandle(
@@ -507,6 +528,14 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         viewerRef.current?.camera.flyTo({
           destination: Cartesian3.fromDegrees(HOME_VIEW.lon, HOME_VIEW.lat, HOME_VIEW.height),
           duration: flyDuration,
+        });
+      },
+      /** Fly to a camera pose: { lon, lat, height (m), heading°, pitch° }. */
+      flyToView({ lon, lat, height, heading = 0, pitch = -90, duration }) {
+        viewerRef.current?.camera.flyTo({
+          destination: Cartesian3.fromDegrees(lon, lat, height),
+          orientation: { heading: CesiumMath.toRadians(heading), pitch: CesiumMath.toRadians(pitch), roll: 0 },
+          duration: reduceMotion ? 0 : duration ?? 3,
         });
       },
       zoomIn() {

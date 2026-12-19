@@ -76,11 +76,18 @@ export default function LayerPanel({ layers, setLayer, riskOn, setRiskOn, radarI
             <legend>Earth</legend>
             <Toggle
               id="lp-terrain"
-              label="3D terrain (Cesium World Terrain)"
-              hint={HAS_ION ? 'Real elevation; tilt the camera to see relief' : 'Needs a Cesium ion token'}
-              checked={HAS_ION && layers.terrain}
-              disabled={!HAS_ION}
+              label="3D terrain (real elevation)"
+              hint={HAS_ION ? 'Cesium World Terrain — tilt the camera to see relief' : 'Terrain Tiles (SRTM / GMTED / ETOPO, AWS Open Data) — tilt to see relief'}
+              checked={layers.terrain}
               onChange={(v) => setLayer('terrain', v)}
+            />
+            <Toggle
+              id="lp-relief"
+              label="Relief shading"
+              hint={layers.terrain ? 'Hillshade from real terrain normals' : 'Turn on 3D terrain first'}
+              checked={layers.relief && layers.terrain}
+              disabled={!layers.terrain}
+              onChange={(v) => setLayer('relief', v)}
             />
             <Toggle
               id="lp-light"

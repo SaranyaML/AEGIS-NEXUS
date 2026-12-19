@@ -63,6 +63,7 @@ const BROWSER_CHECKS = [
   { name: 'Satellite imagery (Sentinel-2, EOX)', run: () => probeImage(tile(BASE_LAYERS.find((b) => b.id === 'sentinel').url)) },
   { name: 'Satellite imagery (NASA Blue Marble)', run: () => probeImage(tile(BASE_LAYERS.find((b) => b.id === 'bluemarble').url)) },
   { name: 'Night lights (NASA Black Marble)', run: () => probeImage(tile(NIGHT_LIGHTS.url)) },
+  { name: '3D terrain (Terrain Tiles, AWS Open Data)', run: () => probeImage('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/3/5/3.png') },
   { name: 'Precipitation radar (RainViewer)', run: () => probeJson(RADAR.metadataUrl) },
   { name: 'Destination photos (Wikipedia)', run: () => probeJson('https://en.wikipedia.org/api/rest_v1/page/summary/Shillong') },
 ];
@@ -129,10 +130,10 @@ export default function SystemPage() {
         }
       : { name: 'Assessment storage', via: 'backend', state: 'planned', detail: 'Requires the backend' },
     {
-      name: '3D terrain & Cesium imagery (Cesium ion)',
+      name: 'Cesium ion (World Terrain, Bing imagery)',
       via: 'browser',
       state: HAS_ION ? 'configured' : 'not-configured',
-      detail: HAS_ION ? 'Token set: Cesium World Terrain available' : 'No VITE_CESIUM_ION_TOKEN — terrain off, Sentinel-2 imagery used',
+      detail: HAS_ION ? 'Token set' : 'Optional — no VITE_CESIUM_ION_TOKEN; open Terrain Tiles and Sentinel-2 are used instead',
     },
     ...browserRows,
   ];

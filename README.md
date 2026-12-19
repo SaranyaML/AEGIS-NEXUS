@@ -29,7 +29,7 @@ AEGIS NEXUS turns open forecast and geographic data into **explained, location-s
 | Module | What it does |
 |---|---|
 | **Command Centre** | Live satellite Earth preview, watchlist with risk, weather, risk distribution, priority alerts, 7-day outlook, Christmas and resource cards, JARVIS shortcuts, travel, recent activity |
-| **3D Earth** | CesiumJS globe with **Sentinel-2 satellite imagery** (default), NASA Blue Marble, OpenStreetMap; real-time sun lighting with **NASA night lights**; atmosphere; search (countries, states, cities) with result picker; administrative boundaries; elevation; click-to-inspect; layer panel (risk, temperature, **RainViewer precipitation radar**); tilt; Cesium World Terrain when a token is configured |
+| **3D Earth** | CesiumJS globe with **Sentinel-2 satellite imagery** (default), NASA Blue Marble, OpenStreetMap; real-time sun lighting with **NASA night lights**; atmosphere; search (countries, states, cities) with result picker; administrative boundaries; elevation; click-to-inspect; layer panel (risk, temperature, **RainViewer precipitation radar**); **real 3D terrain** (Terrain Tiles on AWS Open Data — SRTM/GMTED/ETOPO — with computed relief shading; Cesium World Terrain when a token is configured); guided zoom tour Earth → India → Andhra Pradesh → Guntur; tilt |
 | **NEXUS JARVIS** | Text + browser voice assistant (local, rule-based command mode). Executes real tools: fly the globe, analyse, compare, rank elevated risk, summarise, plan trips, weather along route, budgets, Christmas suggestions, checklists, navigation, theme. Conversation history, timestamps, suggestions, Ctrl+J panel on every page |
 | **Predictive Winter Intelligence** | 7-day outlook: KPIs, data-derived forecast summary, risk-by-day table, peak-risk chart, factor drivers, night-time minimum temperatures |
 | **Geospatial Intelligence** | Compare up to 4 places: coordinates, elevation, live weather, risk, highlights, great-circle distance matrix |
@@ -46,6 +46,7 @@ Design: Winter Frost palette (no purple/pink), **Space Grotesk** headings, **Int
 <table>
 <tr><td><img src="documentation/screenshots/02-earth-satellite-andhra-pradesh.png" alt="3D Earth — Sentinel-2 satellite imagery of Andhra Pradesh with boundary"></td><td><img src="documentation/screenshots/03-risk-analytics.png" alt="Risk Analytics — explained score for Srinagar"></td></tr>
 <tr><td><img src="documentation/screenshots/04-predictive-outlook.png" alt="Predictive Winter Intelligence — 7-day outlook"></td><td><img src="documentation/screenshots/05-travel-route.png" alt="NEXUS Travel — Guntur to Hyderabad route on satellite imagery"></td></tr>
+<tr><td><img src="documentation/screenshots/08-terrain-himalaya-annapurna.png" alt="Real 3D terrain — Annapurna, Himalaya"></td><td><img src="documentation/screenshots/09-command-centre-light.png" alt="Command Centre — light theme"></td></tr>
 <tr><td><img src="documentation/screenshots/06-jarvis.png" alt="NEXUS JARVIS — intelligence summary"></td><td><img src="documentation/screenshots/07-christmas-explorer.jpg" alt="Christmas Explorer"></td></tr>
 </table>
 
@@ -139,7 +140,7 @@ Open http://localhost:5173 · API docs at http://localhost:8000/docs
 | File | Variable | Purpose |
 |---|---|---|
 | `frontend/.env.local` | `VITE_API_URL` | Backend URL (`http://localhost:8000` locally) |
-| `frontend/.env.local` | `VITE_CESIUM_ION_TOKEN` | Optional, free Cesium ion token: enables Cesium World Terrain and Cesium imagery. Without it the globe uses Sentinel-2 imagery without 3D terrain |
+| `frontend/.env.local` | `VITE_CESIUM_ION_TOKEN` | Optional, free Cesium ion token: upgrades to Cesium World Terrain and Cesium imagery. Without it the globe uses Sentinel-2 imagery on open Terrain Tiles |
 | `backend/.env` | `ALLOWED_ORIGINS`, `NOMINATIM_USER_AGENT`, `WEATHER_CACHE_SECONDS`, … | See `backend/.env.example` |
 
 No secrets are committed; `.env*` files (except examples) are git-ignored.
@@ -169,13 +170,14 @@ Every value carries its provenance in the UI: *Live data*, *Forecast*, *Historic
 | OpenStreetMap Nominatim | Geocoding, boundaries | ODbL; rate-limited, cached, identifying User-Agent |
 | OSRM | Road routes (free-flow, no traffic) | Demo server, light use |
 | Sentinel-2 cloudless 2024 (EOX) | Default satellite basemap | Non-commercial with attribution |
+| Terrain Tiles (Mapzen, AWS Open Data) | 3D terrain + relief shading | Open data (SRTM, GMTED2010, ETOPO1 and others) |
 | NASA GIBS | Blue Marble, Black Marble night lights | NASA open data |
 | RainViewer | Precipitation radar | Free API with attribution |
 | Wikipedia | Destination photos | CC BY-SA |
 
 ## Known limitations
 
-- **3D terrain** needs a Cesium ion token (not configured in this build); the terrain code path is untested without it.
+- 3D terrain uses open Terrain Tiles (≈30–90 m source data). Cesium World Terrain (sharper) needs a Cesium ion token, which is not configured; that code path is untested.
 - **Satellite imagery is a cloud-free 2024 composite**, not live imagery; city close-ups are ~10 m resolution.
 - **No daily cloud layer** — NASA GIBS daily true-colour tiles returned 404 during development.
 - **JARVIS runs in local rule-based mode**: it understands command patterns, not free conversation. No LLM is connected.
@@ -188,7 +190,7 @@ Every value carries its provenance in the UI: *Live data*, *Forecast*, *Historic
 
 ## Future scope
 
-- Cesium ion terrain and imagery; daily cloud layer when a reliable source is available
+- Cesium ion imagery (sharper city close-ups); daily cloud layer when a reliable source is available
 - Amazon Bedrock (or another LLM) behind JARVIS's existing tool interface
 - Amazon SNS e-mail/SMS alerts with confirmed subscriptions; S3 report export
 - A trained fog/cold-wave model evaluated against historical observations

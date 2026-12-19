@@ -66,7 +66,8 @@ export const RADAR = {
 
 export const DEFAULT_LAYERS = {
   base: 'sentinel',
-  terrain: true, // applies only when a Cesium ion token is configured
+  terrain: true, // Cesium World Terrain with a token, otherwise open Terrain Tiles (AWS Open Data)
+  relief: true, // hillshade computed from terrain normals
   lighting: true, // real-time sun position: day/night terminator
   nightLights: true,
   boundaries: true,

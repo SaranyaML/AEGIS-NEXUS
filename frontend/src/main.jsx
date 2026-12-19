@@ -11,6 +11,7 @@ import './styles/risk.css';
 import './styles/jarvis.css';
 import './styles/travel.css';
 import './styles/modules.css';
+import './styles/frost.css';
 import './styles/typography.css';
 import App from './App.jsx';
 

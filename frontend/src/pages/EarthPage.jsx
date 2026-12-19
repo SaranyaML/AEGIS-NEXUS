@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import GlobeViewer from '../components/globe/GlobeViewer.jsx';
 import LayerPanel from '../components/globe/LayerPanel.jsx';
+import { TERRARIUM_CREDIT } from '../components/globe/terrariumTerrain.js';
 import DataBadge from '../components/ui/DataBadge.jsx';
 import { searchPlaces } from '../services/geocoding.js';
 import { getElevation, ELEVATION_SOURCE } from '../services/elevation.js';
@@ -236,6 +237,22 @@ export default function EarthPage() {
     setParams(riskLayer ? { q, layer: 'risk' } : { q });
   };
 
+  // Guided zoom: whole Earth → India → Andhra Pradesh → Guntur, using the real search and fly-to.
+  const [touring, setTouring] = useState(null);
+  const runTour = async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    setTouring('Earth');
+    setPlace(null);
+    globeRef.current?.home();
+    await wait(3000);
+    for (const stop of ['India', 'Andhra Pradesh', 'Guntur']) {
+      setTouring(stop);
+      setParams({ q: stop });
+      await wait(5500);
+    }
+    setTouring(null);
+  };
+
   const onSubmit = (e) => {
     e.preventDefault();
     runSearch(input);
@@ -263,6 +280,7 @@ export default function EarthPage() {
           ref={globeRef}
           imagery={imagery}
           terrain={layers.terrain}
+          relief={layers.relief}
           lighting={layers.lighting}
           nightLights={layers.nightLights}
           spin={layers.spin && !place}
@@ -286,9 +304,9 @@ export default function EarthPage() {
         {!HAS_ION && !tokenNoticeHidden && (
           <div className="globe-notice" role="note">
             <p>
-              <strong>3D terrain is off.</strong> Showing real Sentinel-2 satellite imagery on a smooth globe. Add a free
-              Cesium ion token as <code>VITE_CESIUM_ION_TOKEN</code> in <code>frontend/.env.local</code> to enable Cesium
-              World Terrain and Cesium satellite imagery.
+              <strong>Real terrain on (Terrain Tiles, AWS Open Data).</strong> For sharper Cesium World Terrain and Cesium
+              satellite imagery, add a free Cesium ion token as <code>VITE_CESIUM_ION_TOKEN</code> in{' '}
+              <code>frontend/.env.local</code>.
             </p>
             <button
               className="icon-btn icon-btn-sm"
@@ -373,6 +391,20 @@ export default function EarthPage() {
               {q}
             </button>
           ))}
+        </div>
+        <div className="quick-chips" aria-label="Guided views">
+          <button className="chip chip-accent" onClick={runTour} disabled={touring}>
+            {touring ? `Touring… ${touring}` : '▶ Zoom tour: Earth → India → Andhra Pradesh → Guntur'}
+          </button>
+          <button
+            className="chip chip-accent"
+            onClick={() => {
+              setPlace(null);
+              globeRef.current?.flyToView({ lon: 83.75, lat: 28.05, height: 26000, heading: 5, pitch: -12, duration: 4 });
+            }}
+          >
+            ▲ Himalaya in 3D (Annapurna)
+          </button>
         </div>
 
         {/* Search state */}
@@ -509,7 +541,10 @@ export default function EarthPage() {
             <li>
               Imagery: {base.credit} <DataBadge kind={base.dark ? 'composite' : 'live'} title={base.note} />
             </li>
-            <li>Terrain: {HAS_ION && layers.terrain ? 'Cesium World Terrain (Cesium ion)' : 'off — smooth globe (no Cesium ion token)'}</li>
+            <li>
+              Terrain:{' '}
+              {!layers.terrain ? 'off (smooth globe)' : HAS_ION ? 'Cesium World Terrain (Cesium ion)' : TERRARIUM_CREDIT.replace('Terrain: ', '')}
+            </li>
             {layers.lighting && (
               <li>
                 Lighting: real-time sun position (CesiumJS){globeStatus.closeUp ? ' — paused while zoomed in (daylight imagery)' : ''}
