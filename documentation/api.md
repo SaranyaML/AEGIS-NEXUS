@@ -15,6 +15,8 @@ Upstream provider failures return **502** with a safe, user-readable `detail` me
 | GET | `/api/risk?lat=&lon=&name=` | Rule-based winter-risk assessment for the next 24 h + daily scores for 7 days |
 | POST | `/api/risk/batch` | Up to 12 locations `{locations:[{name, lat?, lon?}]}`; names without coordinates are geocoded |
 | GET | `/api/risk/methodology` | Every factor, threshold and point value used by the engine |
+| POST | `/api/jarvis` | `{message, context:{last_location?, last_intent?, watchlist?}}` → `{intent, reply, data, actions[], context}` |
+| GET | `/api/jarvis/suggestions` | Suggested commands and the active provider |
 | GET | `/api/assessments/recent` | Recently generated assessments (in-memory store; DynamoDB in Phase 7) |
 
 ## Risk engine (rule-based, v1.0)

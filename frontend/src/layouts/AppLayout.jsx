@@ -5,6 +5,8 @@ import Sidebar from '../components/layout/Sidebar.jsx';
 import TopBar from '../components/layout/TopBar.jsx';
 import IntroLoader from '../components/ui/IntroLoader.jsx';
 import { useBackendHealth } from '../hooks/useBackendHealth.js';
+import { JarvisProvider } from '../context/JarvisContext.jsx';
+import JarvisPanel from '../components/jarvis/JarvisPanel.jsx';
 
 const COLLAPSE_KEY = 'aegis.sidebarCollapsed';
 
@@ -29,6 +31,7 @@ export default function AppLayout() {
   }, [mobileOpen]);
 
   return (
+    <JarvisProvider>
     <div className={`app ${collapsed ? 'sidebar-collapsed' : ''}`}>
       <a href="#main-content" className="skip-link">
         Skip to content
@@ -56,6 +59,8 @@ export default function AppLayout() {
           </AnimatePresence>
         </main>
       </div>
+      <JarvisPanel />
     </div>
+    </JarvisProvider>
   );
 }

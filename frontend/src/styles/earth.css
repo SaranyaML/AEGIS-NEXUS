@@ -94,6 +94,28 @@
 }
 .globe-layer-select option { background: #12233A; color: #f5faff; }
 
+.globe-layer-select input { accent-color: var(--frost); width: 16px; height: 16px; }
+.globe-layer-select > span:not(.sr-only) { font-size: var(--fs-sm); padding-right: 8px; cursor: pointer; }
+
+.globe-legend {
+  position: absolute;
+  left: var(--sp-4);
+  bottom: var(--sp-8);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-3);
+  border-radius: var(--radius-md);
+  background: rgba(11, 23, 38, 0.86);
+  border: 1px solid rgba(185, 232, 245, 0.18);
+  color: #f5faff;
+  font-size: var(--fs-xs);
+  transform: translateZ(0);
+}
+.globe-legend ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.globe-legend li { display: flex; align-items: center; gap: 8px; }
+
 /* Side panel */
 .earth-panel {
   grid-column: 1;

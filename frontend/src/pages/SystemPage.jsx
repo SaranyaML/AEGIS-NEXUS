@@ -89,7 +89,15 @@ export default function SystemPage() {
           state: 'configured',
           detail: 'Called directly from the browser (backend unavailable)',
         },
-    { name: 'AI provider (JARVIS)', state: 'planned', detail: 'Connected in Phase 5' },
+    health.state === 'online'
+      ? {
+          name: 'AI provider (JARVIS)',
+          state: health.detail.ai_provider?.llm ? 'online' : 'limited',
+          detail: health.detail.ai_provider?.llm
+            ? `${health.detail.ai_provider.name} (LLM)`
+            : 'Local mode — rule-based command parser, no LLM connected',
+        }
+      : { name: 'AI provider (JARVIS)', state: 'planned', detail: 'Requires the backend' },
     { name: 'AWS services', state: 'planned', detail: 'Deployed in Phase 7' },
   ];
 

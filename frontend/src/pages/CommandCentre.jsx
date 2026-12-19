@@ -65,9 +65,9 @@ export default function CommandCentre() {
               </dd>
             </div>
             <div>
-              <dt>AI</dt>
+              <dt>JARVIS</dt>
               <dd>
-                <StatusPill state="planned" />
+                <StatusPill state={health.state === 'online' ? 'online' : health.state} />
               </dd>
             </div>
           </dl>

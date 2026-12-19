@@ -5,6 +5,7 @@ import { usePreferences } from '../../context/PreferencesContext.jsx';
 import StatusPill from '../ui/StatusPill.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { useIntelligence } from '../../context/IntelligenceContext.jsx';
+import { useJarvis } from '../../context/JarvisContext.jsx';
 
 /**
  * Top navigation: mobile menu button, global location search,
@@ -15,6 +16,7 @@ export default function TopBar({ onOpenMobileNav, health }) {
   const navigate = useNavigate();
   const { logActivity } = useWorkspace();
   const { unreadCount } = useIntelligence();
+  const { open: jarvisOpen, setOpen: setJarvisOpen } = useJarvis();
   const [query, setQuery] = useState('');
 
   const onSearch = (e) => {
@@ -71,10 +73,16 @@ export default function TopBar({ onOpenMobileNav, health }) {
         >
           {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
         </button>
-        <Link to="/jarvis" className="btn btn-primary topbar-jarvis">
+        <button
+          className="btn btn-primary topbar-jarvis"
+          onClick={() => setJarvisOpen(!jarvisOpen)}
+          aria-expanded={jarvisOpen}
+          aria-keyshortcuts="Control+J"
+          title="NEXUS JARVIS (Ctrl+J)"
+        >
           <Bot size={18} aria-hidden="true" />
           <span>JARVIS</span>
-        </Link>
+        </button>
       </div>
     </header>
   );

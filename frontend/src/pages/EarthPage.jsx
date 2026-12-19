@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useIntelligence } from '../context/IntelligenceContext.jsx';
+import { RISK_LEVELS } from '../config/risk.js';
 import { Link, useSearchParams } from 'react-router-dom';
 import RiskBadge from '../components/ui/RiskBadge.jsx';
 import { SkeletonRows } from '../components/ui/Skeleton.jsx';
@@ -118,6 +120,33 @@ export default function EarthPage() {
   const [savedImagery, setImagery] = useLocalStorage('aegis.globe.imagery', DEFAULT_IMAGERY);
   const imagery = !HAS_ION && savedImagery === 'satellite' ? 'osm' : savedImagery;
 
+  // Risk layer (?layer=risk): watched locations coloured by their current risk level.
+  const { items: intelItems } = useIntelligence();
+  const riskLayer = params.get('layer') === 'risk';
+  const setRiskLayer = (on) => {
+    const next = new URLSearchParams(params);
+    if (on) next.set('layer', 'risk');
+    else next.delete('layer');
+    setParams(next);
+  };
+  const markers = useMemo(() => {
+    if (!riskLayer) return [];
+    const css = getComputedStyle(document.documentElement);
+    return intelItems
+      .filter((i) => i.result?.ok)
+      .map((i) => {
+        const a = i.result.assessment;
+        const level = RISK_LEVELS.find((l) => l.id === a.level.id);
+        return {
+          id: i.id,
+          lat: i.result.lat,
+          lon: i.result.lon,
+          label: `${i.name} · ${a.level.label} ${a.score}`,
+          color: css.getPropertyValue(level.color.replace(/var\((.*)\)/, '$1')).trim() || '#6CA6D9',
+        };
+      });
+  }, [riskLayer, intelItems]);
+
   const placeElevation = useElevation(place);
   const pickedElevation = useElevation(picked);
 
@@ -146,7 +175,7 @@ export default function EarthPage() {
     if (!q) return;
     const path = `/earth?q=${encodeURIComponent(q)}`;
     if (q !== query) logActivity('search', `Searched “${q}”`, path);
-    setParams({ q });
+    setParams(riskLayer ? { q, layer: 'risk' } : { q });
   };
 
   const onSubmit = (e) => {
@@ -179,7 +208,25 @@ export default function EarthPage() {
           pickedPoint={picked}
           onPick={setPicked}
           reduceMotion={reduceMotion}
+          markers={markers}
         />
+
+        {riskLayer && (
+          <div className="globe-legend" aria-label="Risk layer legend">
+            <strong>Winter risk · next 24 h</strong>
+            <ul>
+              {RISK_LEVELS.map((l) => (
+                <li key={l.id}>
+                  <span className="risk-swatch" style={{ background: l.color }} aria-hidden="true" />
+                  {l.label} {l.min}–{l.max}
+                </li>
+              ))}
+            </ul>
+            <span className="small">
+              {markers.length ? `${markers.length} watched location${markers.length > 1 ? 's' : ''}` : 'No assessed watched locations yet'}
+            </span>
+          </div>
+        )}
 
         {/* Camera + layer controls */}
         <div className="globe-controls" role="toolbar" aria-label="Globe controls">
@@ -194,6 +241,10 @@ export default function EarthPage() {
               <House size={18} />
             </button>
           </div>
+          <label className="globe-control-group glass globe-layer-select">
+            <input type="checkbox" checked={riskLayer} onChange={(e) => setRiskLayer(e.target.checked)} />
+            <span>Risk layer</span>
+          </label>
           <label className="globe-control-group glass globe-layer-select">
             <Layers size={16} aria-hidden="true" />
             <span className="sr-only">Map imagery</span>

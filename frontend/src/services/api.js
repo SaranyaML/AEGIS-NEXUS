@@ -57,6 +57,7 @@ export const api = {
   risk: (lat, lon, name, opts) => request(`/api/risk?${q({ lat, lon, name })}`, opts),
   riskBatch: (locations, opts) => request('/api/risk/batch', { method: 'POST', body: { locations }, timeoutMs: 45000, ...opts }),
   methodology: (opts) => request('/api/risk/methodology', opts),
+  jarvis: (message, context, opts) => request('/api/jarvis', { method: 'POST', body: { message, context }, timeoutMs: 60000, ...opts }),
 };
 
 /**

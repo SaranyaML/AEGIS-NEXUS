@@ -56,7 +56,7 @@ function createImageryLayer(id) {
  * Ref methods: home(), zoomIn(), zoomOut()
  */
 const GlobeViewer = forwardRef(function GlobeViewer(
-  { imagery, place, showBoundary, pickedPoint, onPick, onReady, reduceMotion },
+  { imagery, place, showBoundary, pickedPoint, onPick, onReady, reduceMotion, markers },
   ref
 ) {
   const containerRef = useRef(null);
@@ -255,6 +255,43 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       viewer.scene.requestRender();
     };
   }, [pickedPoint, ready]);
+
+  // ---- Risk layer: one marker per watched location, coloured by risk level and labelled ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer || !markers?.length) return undefined;
+    const entities = markers.map((m) =>
+      viewer.entities.add({
+        position: Cartesian3.fromDegrees(m.lon, m.lat),
+        point: {
+          pixelSize: 16,
+          color: Color.fromCssColorString(m.color),
+          outlineColor: NAVY,
+          outlineWidth: 2,
+          heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+        label: {
+          text: m.label,
+          font: '600 13px Inter, Segoe UI, sans-serif',
+          fillColor: Color.WHITE,
+          outlineColor: NAVY,
+          outlineWidth: 4,
+          style: LabelStyle.FILL_AND_OUTLINE,
+          verticalOrigin: VerticalOrigin.BOTTOM,
+          pixelOffset: new Cartesian2(0, -16),
+          heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      })
+    );
+    viewer.scene.requestRender();
+    return () => {
+      if (viewer.isDestroyed()) return;
+      entities.forEach((e) => viewer.entities.remove(e));
+      viewer.scene.requestRender();
+    };
+  }, [markers, ready]);
 
   // ---- Imperative camera controls (used by on-screen, keyboard-accessible buttons) ----
   useImperativeHandle(

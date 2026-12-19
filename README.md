@@ -14,7 +14,7 @@ A winter-intelligence platform that combines a real-world 3D globe, weather data
 | 2 | Command Centre and interface components | ✅ Done |
 | 3 | CesiumJS 3D Earth, location search, boundaries, elevation | ✅ Done |
 | 4 | FastAPI backend, Open-Meteo weather, rule-based risk engine, risk analytics, alerts | ✅ Done |
-| 5 | NEXUS JARVIS (text + voice) | Planned |
+| 5 | NEXUS JARVIS (text + voice, local command mode, risk-map layer) | ✅ Done |
 | 6 | NEXUS Travel and Christmas Explorer | Planned |
 | 7 | AWS deployment | Planned |
 | 8 | Testing, documentation, demo | Planned |

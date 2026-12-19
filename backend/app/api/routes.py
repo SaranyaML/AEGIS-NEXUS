@@ -6,7 +6,8 @@ import time
 from fastapi import APIRouter, HTTPException, Query
 
 from app import __version__
-from app.schemas import BatchRiskRequest
+from app.schemas import BatchRiskRequest, JarvisRequest
+from app.services.jarvis import assistant as jarvis_assistant
 from app.services import geocoding, open_meteo, risk_engine
 from app.services.intelligence import assess_location, assess_named
 from app.services.runtime import UpstreamError, source_status, utc_now_iso
@@ -32,7 +33,7 @@ async def health():
         "time": utc_now_iso(),
         "uptime_seconds": round(time.monotonic() - _started),
         "storage": store.kind,
-        "ai_provider": "not configured",
+        "ai_provider": {"name": jarvis_assistant.PROVIDER, "type": "rule-based command parser", "llm": False},
         "data_sources": source_status(),
     }
 
@@ -91,6 +92,17 @@ async def risk_batch(body: BatchRiskRequest):
 @router.get("/api/risk/methodology", tags=["risk"])
 async def risk_methodology():
     return risk_engine.methodology()
+
+
+@router.post("/api/jarvis", tags=["jarvis"])
+async def jarvis(body: JarvisRequest):
+    """NEXUS JARVIS: parse a command, run the matching tools, return a reply + UI actions."""
+    return await jarvis_assistant.handle(body.message, body.context.model_dump())
+
+
+@router.get("/api/jarvis/suggestions", tags=["jarvis"])
+async def jarvis_suggestions():
+    return {"provider": jarvis_assistant.PROVIDER, "suggestions": jarvis_assistant.SUGGESTIONS}
 
 
 @router.get("/api/assessments/recent", tags=["risk"])

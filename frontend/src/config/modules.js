@@ -91,6 +91,6 @@ export const MODULES = [
 ];
 
 /** Phase the app has currently completed. Update as phases ship. */
-export const CURRENT_PHASE = 4;
+export const CURRENT_PHASE = 5;
 
 export const getModule = (id) => MODULES.find((m) => m.id === id);
