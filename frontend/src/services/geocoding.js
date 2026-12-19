@@ -10,6 +10,8 @@
  * In Phase 4 this moves behind the AEGIS backend so it can be cached server-side.
  */
 
+import { api, isApiConfigured } from './api.js';
+
 const ENDPOINT = 'https://nominatim.openstreetmap.org/search';
 const MIN_INTERVAL_MS = 1100;
 const cache = new Map();
@@ -55,8 +57,23 @@ function normalise(r) {
   };
 }
 
+/** Backend results use snake_case; convert to the shape the UI uses. */
+const fromBackend = (r) => ({
+  id: r.id,
+  name: r.name,
+  fullName: r.full_name,
+  kind: r.kind,
+  lat: r.lat,
+  lon: r.lon,
+  bbox: r.bbox,
+  boundary: r.boundary,
+  source: r.source,
+  retrievedAt: r.retrieved_at,
+});
+
 /**
  * Search for places. Returns up to `limit` normalised results.
+ * Uses the AEGIS backend (cached, policy-compliant) when configured; otherwise calls Nominatim directly.
  * Throws an Error with a user-friendly message on failure.
  */
 export async function searchPlaces(query, { limit = 5, signal } = {}) {
@@ -64,6 +81,13 @@ export async function searchPlaces(query, { limit = 5, signal } = {}) {
   if (!q) return [];
   const key = `${q.toLowerCase()}|${limit}`;
   if (cache.has(key)) return cache.get(key);
+
+  if (isApiConfigured()) {
+    const data = await api.geocode(q, { signal });
+    const results = data.results.map(fromBackend);
+    cache.set(key, results);
+    return results;
+  }
 
   const wait = lastRequestAt + MIN_INTERVAL_MS - Date.now();
   if (wait > 0) await sleep(wait);

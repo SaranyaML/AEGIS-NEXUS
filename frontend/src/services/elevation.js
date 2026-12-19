@@ -1,8 +1,9 @@
 /**
- * Ground elevation from the Open-Meteo Elevation API
- * (Copernicus GLO-90 digital elevation model, ~90 m resolution, no key).
- * Moves behind the AEGIS backend in Phase 4.
+ * Ground elevation from the Copernicus GLO-90 digital elevation model (~90 m), served by Open-Meteo.
+ * Uses the AEGIS backend when configured, otherwise calls Open-Meteo directly.
  */
+import { api, isApiConfigured } from './api.js';
+
 const ENDPOINT = 'https://api.open-meteo.com/v1/elevation';
 const cache = new Map();
 
@@ -13,15 +14,20 @@ export async function getElevation(lat, lon, { signal } = {}) {
   const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
   if (cache.has(key)) return cache.get(key);
   try {
-    const res = await fetch(`${ENDPOINT}?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}`, { signal });
-    if (!res.ok) return null;
-    const body = await res.json();
-    const value = Array.isArray(body.elevation) ? body.elevation[0] : null;
+    let value;
+    if (isApiConfigured()) {
+      value = (await api.elevation(lat, lon, { signal })).elevation_m;
+    } else {
+      const res = await fetch(`${ENDPOINT}?latitude=${lat.toFixed(5)}&longitude=${lon.toFixed(5)}`, { signal });
+      if (!res.ok) return null;
+      const body = await res.json();
+      value = Array.isArray(body.elevation) ? body.elevation[0] : null;
+    }
     const result = Number.isFinite(value) ? value : null;
     cache.set(key, result);
     return result;
   } catch (err) {
-    if (err.name === 'AbortError') throw err;
+    if (err.name === 'AbortError' || signal?.aborted) throw err;
     return null;
   }
 }

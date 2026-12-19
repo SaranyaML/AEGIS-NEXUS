@@ -4,6 +4,7 @@ import { Bell, Bot, Menu, Moon, Search, Sun } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext.jsx';
 import StatusPill from '../ui/StatusPill.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
+import { useIntelligence } from '../../context/IntelligenceContext.jsx';
 
 /**
  * Top navigation: mobile menu button, global location search,
@@ -13,6 +14,7 @@ export default function TopBar({ onOpenMobileNav, health }) {
   const { theme, toggleTheme } = usePreferences();
   const navigate = useNavigate();
   const { logActivity } = useWorkspace();
+  const { unreadCount } = useIntelligence();
   const [query, setQuery] = useState('');
 
   const onSearch = (e) => {
@@ -52,8 +54,14 @@ export default function TopBar({ onOpenMobileNav, health }) {
         <Link to="/system" className="topbar-status" aria-label="Backend status — open System page">
           <StatusPill state={health.state} label="Backend" />
         </Link>
-        <Link to="/alerts" className="icon-btn" aria-label="Open Alert Centre" title="Alert Centre">
+        <Link
+          to="/alerts"
+          className="icon-btn bell"
+          aria-label={unreadCount ? `Open Alert Centre, ${unreadCount} unread alerts` : 'Open Alert Centre'}
+          title="Alert Centre"
+        >
           <Bell size={20} />
+          {unreadCount > 0 && <span className="bell-count">{unreadCount > 9 ? '9+' : unreadCount}</span>}
         </Link>
         <button
           className="icon-btn"

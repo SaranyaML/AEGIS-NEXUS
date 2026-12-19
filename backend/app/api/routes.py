@@ -1,0 +1,98 @@
+"""HTTP API for AEGIS NEXUS."""
+
+import asyncio
+import time
+
+from fastapi import APIRouter, HTTPException, Query
+
+from app import __version__
+from app.schemas import BatchRiskRequest
+from app.services import geocoding, open_meteo, risk_engine
+from app.services.intelligence import assess_location, assess_named
+from app.services.runtime import UpstreamError, source_status, utc_now_iso
+from app.services.store import store
+
+router = APIRouter()
+_started = time.monotonic()
+
+Lat = Query(..., ge=-90, le=90, description="Latitude in decimal degrees")
+Lon = Query(..., ge=-180, le=180, description="Longitude in decimal degrees")
+
+
+def _upstream(exc: UpstreamError) -> HTTPException:
+    return HTTPException(status_code=502, detail=str(exc))
+
+
+@router.get("/health", tags=["system"])
+async def health():
+    """Real service status — upstream states reflect the most recent actual calls."""
+    return {
+        "status": "ok",
+        "version": __version__,
+        "time": utc_now_iso(),
+        "uptime_seconds": round(time.monotonic() - _started),
+        "storage": store.kind,
+        "ai_provider": "not configured",
+        "data_sources": source_status(),
+    }
+
+
+@router.get("/api/geocode", tags=["geo"])
+async def geocode(q: str = Query(..., min_length=1, max_length=120), limit: int = Query(5, ge=1, le=10)):
+    try:
+        return {"query": q, "results": await geocoding.search(q, limit=limit)}
+    except UpstreamError as exc:
+        raise _upstream(exc) from exc
+
+
+@router.get("/api/elevation", tags=["geo"])
+async def elevation(lat: float = Lat, lon: float = Lon):
+    try:
+        value = await open_meteo.fetch_elevation(lat, lon)
+    except UpstreamError as exc:
+        raise _upstream(exc) from exc
+    return {"lat": lat, "lon": lon, "elevation_m": value, "source": "Copernicus DEM GLO-90 via Open-Meteo"}
+
+
+@router.get("/api/weather", tags=["weather"])
+async def weather(lat: float = Lat, lon: float = Lon):
+    try:
+        raw = await open_meteo.fetch_forecast_raw(lat, lon)
+    except UpstreamError as exc:
+        raise _upstream(exc) from exc
+    return open_meteo.shape_weather(raw, lat, lon)
+
+
+@router.get("/api/history", tags=["weather"])
+async def history(lat: float = Lat, lon: float = Lon):
+    """This year's 14-day window compared with the same dates last year."""
+    try:
+        raw = await open_meteo.fetch_forecast_raw(lat, lon)
+        return await open_meteo.fetch_history_comparison(lat, lon, raw)
+    except UpstreamError as exc:
+        raise _upstream(exc) from exc
+
+
+@router.get("/api/risk", tags=["risk"])
+async def risk(lat: float = Lat, lon: float = Lon, name: str | None = Query(None, max_length=80)):
+    try:
+        return await assess_location(lat, lon, name=name)
+    except UpstreamError as exc:
+        raise _upstream(exc) from exc
+
+
+@router.post("/api/risk/batch", tags=["risk"])
+async def risk_batch(body: BatchRiskRequest):
+    """Assess up to 12 locations (by coordinates or by name) in one call."""
+    results = await asyncio.gather(*(assess_named(item.model_dump()) for item in body.locations))
+    return {"generated_at": utc_now_iso(), "results": results}
+
+
+@router.get("/api/risk/methodology", tags=["risk"])
+async def risk_methodology():
+    return risk_engine.methodology()
+
+
+@router.get("/api/assessments/recent", tags=["risk"])
+async def recent_assessments(limit: int = Query(20, ge=1, le=100)):
+    return {"storage": store.kind, "items": store.recent(limit)}

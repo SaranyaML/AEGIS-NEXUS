@@ -85,6 +85,14 @@
   --shadow-lg: 0 18px 48px rgba(3, 10, 20, 0.55);
   --glass-blur: 14px;
   --frost-sheen: linear-gradient(135deg, rgba(185, 232, 245, 0.10), rgba(185, 232, 245, 0) 45%);
+
+  /* Charts — categorical slots validated (dataviz validator) on surface #12233A */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --chart-grid: rgba(185, 232, 245, 0.10);
+  --chart-axis: #8297AE;
+  --chart-ref: #A7BBCF;
 }
 
 /* ---------------- Light theme ---------------- */
@@ -114,6 +122,14 @@
   --shadow-lg: 0 18px 48px rgba(29, 53, 82, 0.14);
   --glass-blur: 12px;
   --frost-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 45%);
+
+  /* Charts — validated on #FFFFFF; slots 2–3 < 3:1 so every chart has a legend + table view */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --chart-grid: rgba(29, 53, 82, 0.10);
+  --chart-axis: #5A6E84;
+  --chart-ref: #3D5168;
 }
 
 /* ---------------- Text size preference ---------------- */

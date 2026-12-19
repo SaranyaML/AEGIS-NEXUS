@@ -29,6 +29,20 @@ function Segmented({ name, legend, value, options, onChange }) {
   );
 }
 
+/** Status row for an upstream source, based on the backend's record of its most recent real call. */
+function sourceRow(name, key, health) {
+  if (health.state !== 'online') return { name, state: 'planned', detail: 'Requires the backend' };
+  const s = health.detail.data_sources?.[key];
+  if (!s) return { name, state: 'checking', detail: 'Not called yet since the backend started' };
+  const ok = s.state === 'online';
+  return {
+    name,
+    state: ok ? 'online' : 'offline',
+    detail: ok ? 'Last call succeeded (via backend)' : `Last call failed: ${s.detail}`,
+    checkedAt: new Date(ok ? s.last_success : s.last_error),
+  };
+}
+
 const formatTime = (d) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
 
 export default function SystemPage() {
@@ -52,7 +66,15 @@ export default function SystemPage() {
             : health.detail || 'Waiting for first check',
       checkedAt: health.checkedAt,
     },
-    { name: 'Weather data (Open-Meteo)', state: 'planned', detail: 'Connected through the backend in Phase 4' },
+    sourceRow('Weather data (Open-Meteo)', 'open-meteo', health),
+    {
+      name: 'Assessment storage',
+      state: health.state === 'online' ? 'limited' : 'planned',
+      detail:
+        health.state === 'online'
+          ? `${health.detail.storage} — resets when the backend restarts (DynamoDB in Phase 7)`
+          : 'Requires the backend',
+    },
     {
       name: 'Globe imagery and terrain (Cesium)',
       state: HAS_ION ? 'configured' : 'limited',
@@ -60,11 +82,13 @@ export default function SystemPage() {
         ? 'Cesium ion token set: satellite imagery and 3D terrain'
         : 'OpenStreetMap imagery only. Add VITE_CESIUM_ION_TOKEN for satellite imagery and terrain',
     },
-    {
-      name: 'Location search (OpenStreetMap Nominatim)',
-      state: 'configured',
-      detail: 'Called from the browser; checked on each search',
-    },
+    health.state === 'online'
+      ? sourceRow('Location search (OpenStreetMap Nominatim)', 'nominatim', health)
+      : {
+          name: 'Location search (OpenStreetMap Nominatim)',
+          state: 'configured',
+          detail: 'Called directly from the browser (backend unavailable)',
+        },
     { name: 'AI provider (JARVIS)', state: 'planned', detail: 'Connected in Phase 5' },
     { name: 'AWS services', state: 'planned', detail: 'Deployed in Phase 7' },
   ];

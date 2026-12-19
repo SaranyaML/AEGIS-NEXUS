@@ -55,7 +55,13 @@ export default function CommandCentre() {
             <div>
               <dt>Weather</dt>
               <dd>
-                <StatusPill state="planned" />
+                <StatusPill
+                  state={
+                    health.state !== 'online'
+                      ? health.state // checking / offline / not-configured
+                      : health.detail.data_sources?.['open-meteo']?.state || 'checking'
+                  }
+                />
               </dd>
             </div>
             <div>

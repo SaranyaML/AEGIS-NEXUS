@@ -5,6 +5,7 @@ import { MotionConfig } from 'framer-motion';
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { WorkspaceProvider } from './context/WorkspaceContext.jsx';
+import { IntelligenceProvider } from './context/IntelligenceContext.jsx';
 import AppLayout from './layouts/AppLayout.jsx';
 import CommandCentre from './pages/CommandCentre.jsx';
 // CesiumJS is large, so the Earth page is loaded only when visited.
@@ -37,6 +38,7 @@ export default function App() {
       <MotionPreference>
         <ToastProvider>
           <WorkspaceProvider>
+            <IntelligenceProvider>
             <BrowserRouter>
               <Routes>
                 <Route element={<AppLayout />}>
@@ -60,6 +62,7 @@ export default function App() {
                 </Route>
               </Routes>
             </BrowserRouter>
+            </IntelligenceProvider>
           </WorkspaceProvider>
         </ToastProvider>
       </MotionPreference>

@@ -20,16 +20,28 @@ export function WorkspaceProvider({ children }) {
 
   /** Returns { ok, reason } so callers can show accurate feedback. */
   const addToWatchlist = useCallback(
-    (rawName) => {
+    (rawName, coords) => {
       const name = cleanName(rawName);
       if (!name) return { ok: false, reason: 'Enter a location name.' };
       const existing = watchlist.find((w) => w.name.toLowerCase() === name.toLowerCase());
       if (existing) return { ok: false, reason: `${existing.name} is already on your watchlist.` };
       if (watchlist.length >= MAX_WATCHLIST) return { ok: false, reason: `Watchlist is limited to ${MAX_WATCHLIST} locations.` };
-      setWatchlist((w) => [...w, { id: makeId(), name, addedAt: new Date().toISOString() }]);
+      const entry = { id: makeId(), name, addedAt: new Date().toISOString() };
+      if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon)) {
+        entry.lat = coords.lat;
+        entry.lon = coords.lon;
+      }
+      setWatchlist((w) => [...w, entry]);
       return { ok: true };
     },
     [watchlist, setWatchlist]
+  );
+
+  /** Store coordinates resolved by the backend so a name is only geocoded once. */
+  const setWatchCoords = useCallback(
+    (id, lat, lon) =>
+      setWatchlist((w) => w.map((x) => (x.id === id && x.lat === undefined ? { ...x, lat, lon } : x))),
+    [setWatchlist]
   );
 
   const removeFromWatchlist = useCallback((id) => setWatchlist((w) => w.filter((x) => x.id !== id)), [setWatchlist]);
@@ -44,8 +56,8 @@ export function WorkspaceProvider({ children }) {
   const clearActivity = useCallback(() => setActivity([]), [setActivity]);
 
   const value = useMemo(
-    () => ({ watchlist, addToWatchlist, removeFromWatchlist, activity, logActivity, clearActivity }),
-    [watchlist, addToWatchlist, removeFromWatchlist, activity, logActivity, clearActivity]
+    () => ({ watchlist, addToWatchlist, removeFromWatchlist, setWatchCoords, activity, logActivity, clearActivity }),
+    [watchlist, addToWatchlist, removeFromWatchlist, setWatchCoords, activity, logActivity, clearActivity]
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;

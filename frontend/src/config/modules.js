@@ -69,7 +69,7 @@ export const MODULES = [
     path: '/resources',
     label: 'Resource Forecasting',
     icon: Package,
-    phase: 4,
+    phase: 6,
     summary: 'Estimated needs for shelters, blankets and supplies from documented assumptions.',
   },
   {
@@ -91,6 +91,6 @@ export const MODULES = [
 ];
 
 /** Phase the app has currently completed. Update as phases ship. */
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;
 
 export const getModule = (id) => MODULES.find((m) => m.id === id);

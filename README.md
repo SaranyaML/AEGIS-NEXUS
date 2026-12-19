@@ -13,21 +13,35 @@ A winter-intelligence platform that combines a real-world 3D globe, weather data
 | 1 | Foundation: Vite + React, Winter Frost design tokens, themes, routing, app shell | ✅ Done |
 | 2 | Command Centre and interface components | ✅ Done |
 | 3 | CesiumJS 3D Earth, location search, boundaries, elevation | ✅ Done |
-| 4 | FastAPI backend, weather adapter, rule-based risk engine | Planned |
+| 4 | FastAPI backend, Open-Meteo weather, rule-based risk engine, risk analytics, alerts | ✅ Done |
 | 5 | NEXUS JARVIS (text + voice) | Planned |
 | 6 | NEXUS Travel and Christmas Explorer | Planned |
 | 7 | AWS deployment | Planned |
 | 8 | Testing, documentation, demo | Planned |
 
-## Run the frontend locally
+## Run locally
+
+Backend (Python 3.11+):
+
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+Frontend (Node 20+), in a second terminal:
 
 ```powershell
 cd frontend
 npm install
+copy .env.example .env.local
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Open http://localhost:5173. API docs: http://localhost:8000/docs · API reference: [documentation/api.md](documentation/api.md).
+
+Backend tests: `cd backend; .\.venv\Scripts\python.exe -m unittest discover -s tests -t .`
 
 ## Repository layout
 

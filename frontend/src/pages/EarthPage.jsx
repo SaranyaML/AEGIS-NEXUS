@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import RiskBadge from '../components/ui/RiskBadge.jsx';
+import { SkeletonRows } from '../components/ui/Skeleton.jsx';
+import { api, isApiConfigured } from '../services/api.js';
+import { fmtTemp, fmtVis } from '../utils/weather.js';
 import {
   Copy,
   Crosshair,
@@ -44,6 +48,57 @@ function useElevation(point) {
     return () => ctrl.abort();
   }, [point]);
   return state;
+}
+
+/** Current weather + winter-risk score for the selected place (from the backend). */
+function PlaceIntel({ place }) {
+  const [state, setState] = useState({ status: 'idle' });
+  useEffect(() => {
+    if (!isApiConfigured()) {
+      setState({ status: 'no-backend' });
+      return undefined;
+    }
+    const ctrl = new AbortController();
+    setState({ status: 'loading' });
+    api
+      .risk(place.lat, place.lon, place.name, { signal: ctrl.signal })
+      .then((risk) => setState({ status: 'ready', risk }))
+      .catch((err) => !ctrl.signal.aborted && setState({ status: 'error', error: err.message }));
+    return () => ctrl.abort();
+  }, [place]);
+
+  if (state.status === 'no-backend')
+    return <p className="subtle small place-intel">Weather and risk need the AEGIS backend (VITE_API_URL).</p>;
+  if (state.status === 'loading')
+    return (
+      <div className="place-intel">
+        <SkeletonRows rows={2} />
+      </div>
+    );
+  if (state.status === 'error') return <p className="small place-intel earth-msg-error">{state.error}</p>;
+  if (state.status !== 'ready') return null;
+  const { risk } = state;
+  const riskPath = `/risk?lat=${place.lat.toFixed(4)}&lon=${place.lon.toFixed(4)}&name=${encodeURIComponent(place.name)}`;
+  return (
+    <div className="place-intel">
+      <div className="place-intel-row">
+        <span>
+          <strong>{fmtTemp(risk.current.temperature)}</strong> · {risk.current.description}
+        </span>
+        <DataBadge kind="live" title="Open-Meteo model output" />
+      </div>
+      <div className="place-intel-row subtle">
+        Feels {fmtTemp(risk.current.apparent)} · Visibility {fmtVis(risk.current.visibility)}
+      </div>
+      <div className="place-intel-row">
+        <span>Winter risk (next 24 h)</span>
+        <RiskBadge level={risk.level} score={risk.score} />
+      </div>
+      <Link to={riskPath} className="btn btn-small">
+        Full risk analysis
+      </Link>
+    </div>
+  );
 }
 
 /** 3D Earth Intelligence — real-world globe with location search. */
@@ -108,8 +163,8 @@ export default function EarthPage() {
     }
   };
 
-  const watch = (name) => {
-    const r = addToWatchlist(name);
+  const watch = (name, coords) => {
+    const r = addToWatchlist(name, coords);
     toast.show(r.ok ? `${name} added to your watchlist.` : r.reason, r.ok ? 'success' : 'error');
   };
 
@@ -257,7 +312,7 @@ export default function EarthPage() {
             )}
 
             <div className="place-actions">
-              <button className="btn" onClick={() => watch(place.name)}>
+              <button className="btn" onClick={() => watch(place.name, { lat: place.lat, lon: place.lon })}>
                 <Star size={16} aria-hidden="true" /> Watch
               </button>
               <button className="btn" onClick={() => copyCoords(place.lat, place.lon)}>
@@ -265,10 +320,7 @@ export default function EarthPage() {
               </button>
             </div>
 
-            <div className="overlay-note">
-              <DataBadge kind="awaiting" />
-              <span>Weather and winter-risk overlays for this place connect in Phase 4.</span>
-            </div>
+            <PlaceIntel place={place} />
           </section>
         ) : (
           search.status === 'idle' && (
@@ -316,6 +368,7 @@ export default function EarthPage() {
               Places &amp; boundaries: © OpenStreetMap contributors (Nominatim) <DataBadge kind="live" />
             </li>
             <li>Elevation: {ELEVATION_SOURCE}</li>
+            <li>Weather: Open-Meteo (CC BY 4.0) · Risk: AEGIS rule-based engine v1</li>
             <li>
               Imagery: {IMAGERY_OPTIONS.find((o) => o.id === imagery)?.credit}
               {!HAS_ION && ' · 3D terrain off (no Cesium ion token)'}

@@ -6,11 +6,14 @@ import DataBadge from '../ui/DataBadge.jsx';
 import ConfirmDialog from '../ui/ConfirmDialog.jsx';
 import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { useIntelligence } from '../../context/IntelligenceContext.jsx';
+import RiskBadge from '../ui/RiskBadge.jsx';
 
 /** Locations the user monitors. Weather and risk for these load in Phase 4. */
 export default function WatchlistPanel() {
   const { watchlist, addToWatchlist, removeFromWatchlist } = useWorkspace();
   const toast = useToast();
+  const { results } = useIntelligence();
   const [name, setName] = useState('');
   const [pendingRemove, setPendingRemove] = useState(null);
 
@@ -59,10 +62,21 @@ export default function WatchlistPanel() {
         <ul className="row-list">
           {watchlist.map((w) => (
             <li key={w.id} className="row-item">
-              <Link to={`/earth?q=${encodeURIComponent(w.name)}`} className="row-main">
+              <Link
+                to={
+                  results[w.id]?.ok
+                    ? `/risk?lat=${results[w.id].lat}&lon=${results[w.id].lon}&name=${encodeURIComponent(w.name)}`
+                    : `/earth?q=${encodeURIComponent(w.name)}`
+                }
+                className="row-main"
+              >
                 <MapPin size={16} aria-hidden="true" />
                 <span className="row-title">{w.name}</span>
               </Link>
+              {results[w.id]?.ok && (
+                <RiskBadge level={results[w.id].assessment.level} score={results[w.id].assessment.score} />
+              )}
+              {results[w.id] && !results[w.id].ok && <span className="row-value subtle">{results[w.id].error}</span>}
               <button
                 className="icon-btn icon-btn-sm"
                 onClick={() => setPendingRemove(w)}
