@@ -1,6 +1,6 @@
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import CommandHero from '../components/dashboard/CommandHero.jsx';
+import EarthStory from '../components/dashboard/EarthStory.jsx';
 import WatchlistPanel from '../components/dashboard/WatchlistPanel.jsx';
 import WeatherOverviewPanel from '../components/dashboard/WeatherOverviewPanel.jsx';
 import RiskOverviewPanel from '../components/dashboard/RiskOverviewPanel.jsx';
@@ -28,13 +28,12 @@ function SectionLabel({ index, children }) {
 
 /** Command Centre — immersive Earth + HUD, then an editorial intelligence grid. */
 export default function CommandCentre() {
-  const { health } = useOutletContext();
   const modules = MODULES.filter((m) => m.id !== 'command');
 
   return (
     <motion.div className="page page-command" variants={container} initial="hidden" animate="show">
       <motion.div variants={item}>
-        <CommandHero health={health} />
+        <EarthStory />
       </motion.div>
 
       <motion.div variants={item}>

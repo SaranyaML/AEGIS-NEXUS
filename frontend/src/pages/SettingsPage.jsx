@@ -21,7 +21,7 @@ const LOCAL_DATA = [
 
 /** Settings — display, accessibility, notifications, assistant and local data. */
 export default function SettingsPage() {
-  const { theme, textScale, motion, setPref } = usePreferences();
+  const { theme, textScale, motion, cursor, setPref } = usePreferences();
   const { alertPrefs, setAlertPrefs } = useIntelligence();
   const { voiceReplies, setVoiceReplies } = useJarvis();
   const toast = useToast();
@@ -69,6 +69,16 @@ export default function SettingsPage() {
               { value: 'normal', label: 'Default' },
               { value: 'large', label: 'Large' },
               { value: 'xlarge', label: 'Extra large' },
+            ]}
+          />
+          <Segmented
+            name="cursor"
+            legend="Ring cursor (desktop)"
+            value={cursor}
+            onChange={(v) => setPref('cursor', v)}
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'System cursor' },
             ]}
           />
           <Segmented

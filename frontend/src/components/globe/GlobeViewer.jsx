@@ -530,6 +530,16 @@ const GlobeViewer = forwardRef(function GlobeViewer(
           duration: flyDuration,
         });
       },
+      /** Set the camera pose instantly (used by scroll-driven storytelling). */
+      setPose({ lon, lat, height, heading = 0, pitch = -90 }) {
+        const v = viewerRef.current;
+        if (!v || v.isDestroyed()) return;
+        v.camera.setView({
+          destination: Cartesian3.fromDegrees(lon, lat, height),
+          orientation: { heading: CesiumMath.toRadians(heading), pitch: CesiumMath.toRadians(pitch), roll: 0 },
+        });
+        v.scene.requestRender();
+      },
       /** Fly to a camera pose: { lon, lat, height (m), heading°, pitch° }. */
       flyToView({ lon, lat, height, heading = 0, pitch = -90, duration }) {
         viewerRef.current?.camera.flyTo({

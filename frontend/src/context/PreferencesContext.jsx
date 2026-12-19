@@ -25,6 +25,7 @@ function loadPrefs() {
     theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : systemPrefersLight() ? 'light' : 'dark',
     textScale: ['normal', 'large', 'xlarge'].includes(saved.textScale) ? saved.textScale : 'normal',
     motion: ['system', 'reduce', 'full'].includes(saved.motion) ? saved.motion : 'system',
+    cursor: saved.cursor === 'off' ? 'off' : 'on', // Alpha ring cursor (fine pointers only)
   };
 }
 
