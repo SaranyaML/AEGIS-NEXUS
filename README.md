@@ -16,7 +16,8 @@ A winter-intelligence platform that combines a real-world 3D globe, weather data
 | 4 | FastAPI backend, Open-Meteo weather, rule-based risk engine, risk analytics, alerts | ✅ Done |
 | 5 | NEXUS JARVIS (text + voice, local command mode, risk-map layer) | ✅ Done |
 | 6 | NEXUS Travel (route risk, departure advice, budget), Christmas Explorer, Resource Forecasting | ✅ Done |
-| 7 | AWS deployment | Planned |
+| 7 | AWS deployment (prepared: Lambda, API Gateway, DynamoDB, Amplify scripts) | ⏳ Waiting for AWS credentials |
+| 7a | Realistic satellite Earth, typography, 12-module structure (Predictive Winter Intelligence, Geospatial Intelligence, System Monitor, Settings) | ✅ Done |
 | 8 | Testing, documentation, demo | Planned |
 
 ## Run locally

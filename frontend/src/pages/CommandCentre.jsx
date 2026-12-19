@@ -11,6 +11,9 @@ import AlertsPanel from '../components/dashboard/AlertsPanel.jsx';
 import JarvisShortcutsPanel from '../components/dashboard/JarvisShortcutsPanel.jsx';
 import TravelSummaryPanel from '../components/dashboard/TravelSummaryPanel.jsx';
 import RecentActivityPanel from '../components/dashboard/RecentActivityPanel.jsx';
+import PredictiveOutlookPanel from '../components/dashboard/PredictiveOutlookPanel.jsx';
+import ChristmasOverviewPanel from '../components/dashboard/ChristmasOverviewPanel.jsx';
+import ResourceSummaryPanel from '../components/dashboard/ResourceSummaryPanel.jsx';
 import { MODULES } from '../config/modules.js';
 import { useNow } from '../hooks/useNow.js';
 import { timeZoneName } from '../utils/format.js';
@@ -25,7 +28,7 @@ const item = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transiti
 export default function CommandCentre() {
   const { health } = useOutletContext();
   const now = useNow(30000);
-  const secondary = MODULES.filter((m) => ['resources', 'christmas', 'system'].includes(m.id));
+  const secondary = MODULES.filter((m) => ['geospatial', 'monitor', 'settings'].includes(m.id));
 
   const dateText = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const timeText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -98,6 +101,16 @@ export default function CommandCentre() {
         </motion.div>
         <motion.div className="span-4" variants={item}>
           <AlertsPanel />
+        </motion.div>
+
+        <motion.div className="span-4" variants={item}>
+          <PredictiveOutlookPanel />
+        </motion.div>
+        <motion.div className="span-4" variants={item}>
+          <ChristmasOverviewPanel />
+        </motion.div>
+        <motion.div className="span-4" variants={item}>
+          <ResourceSummaryPanel />
         </motion.div>
 
         <motion.div className="span-4" variants={item}>

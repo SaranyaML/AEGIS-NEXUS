@@ -29,11 +29,10 @@ import { usePreferences } from '../context/PreferencesContext.jsx';
 import { useWorkspace } from '../context/WorkspaceContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useLocalStorage } from '../hooks/useLocalStorage.js';
+import { formatCoord } from '../utils/format.js';
 
 const QUICK = ['India', 'Andhra Pradesh', 'Guntur', 'Hyderabad'];
 
-export const formatCoord = (lat, lon) =>
-  `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
 
 const formatElevation = (m) => (m === null ? 'Not available' : `${Math.round(m).toLocaleString()} m above sea level`);
 

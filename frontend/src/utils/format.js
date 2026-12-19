@@ -7,6 +7,10 @@ export function formatRelative(iso, now = new Date()) {
   return `${Math.round(diff / 86400)} d ago`;
 }
 
+/** 16.2915° N, 80.4542° E */
+export const formatCoord = (lat, lon) =>
+  `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+
 /** Short timezone name of the user's browser, e.g. "IST". */
 export function timeZoneName(date = new Date()) {
   const part = new Intl.DateTimeFormat([], { timeZoneName: 'short' })

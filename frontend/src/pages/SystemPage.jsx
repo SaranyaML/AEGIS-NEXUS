@@ -1,124 +1,197 @@
-import { useOutletContext } from 'react-router-dom';
-import { RefreshCw, Settings } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
+import { Activity, RefreshCw } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import StatusPill from '../components/ui/StatusPill.jsx';
-import { usePreferences } from '../context/PreferencesContext.jsx';
 import { API_URL } from '../services/api.js';
-import { HAS_ION } from '../config/globe.js';
+import { BASE_LAYERS, HAS_ION, NIGHT_LIGHTS, RADAR } from '../config/globe.js';
 
-/** Radio-button group styled as a segmented control (keyboard accessible). */
-function Segmented({ name, legend, value, options, onChange }) {
-  return (
-    <fieldset className="setting">
-      <legend className="setting-label">{legend}</legend>
-      <div className="segmented" role="radiogroup">
-        {options.map((o) => (
-          <label key={o.value} className={`segmented-option ${value === o.value ? 'is-selected' : ''}`}>
-            <input
-              type="radio"
-              name={name}
-              value={o.value}
-              checked={value === o.value}
-              onChange={() => onChange(o.value)}
-            />
-            {o.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
+const fmtTime = (d) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
+const fmtUptime = (s) => {
+  if (typeof s !== 'number') return '—';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`;
+};
 
-/** Status row for an upstream source, based on the backend's record of its most recent real call. */
-function sourceRow(name, key, health) {
-  if (health.state !== 'online') return { name, state: 'planned', detail: 'Requires the backend' };
+/** Status row for a backend-side source, from the backend's record of its most recent real call. */
+function backendSource(name, key, health) {
+  if (health.state !== 'online') return { name, via: 'backend', state: 'planned', detail: 'Requires the backend' };
   const s = health.detail.data_sources?.[key];
-  if (!s) return { name, state: 'checking', detail: 'Not called yet since the backend started' };
+  if (!s) return { name, via: 'backend', state: 'checking', detail: 'Not called yet since the backend started' };
   const ok = s.state === 'online';
   return {
     name,
+    via: 'backend',
     state: ok ? 'online' : 'offline',
-    detail: ok ? 'Last call succeeded (via backend)' : `Last call failed: ${s.detail}`,
+    detail: ok ? 'Last call succeeded' : `Last call failed: ${s.detail}`,
     checkedAt: new Date(ok ? s.last_success : s.last_error),
   };
 }
 
-const formatTime = (d) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
+/** Loads one image tile in the browser — a real reachability check for imagery providers. */
+const probeImage = (url) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    const started = performance.now();
+    const timer = setTimeout(() => resolve({ ok: false, detail: 'No response within 8 s' }), 8000);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve({ ok: true, detail: `Tile loaded in ${Math.round(performance.now() - started)} ms` });
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve({ ok: false, detail: 'Tile request failed' });
+    };
+    img.src = `${url}${url.includes('?') ? '&' : '?'}_=${Date.now()}`;
+  });
 
+const probeJson = async (url) => {
+  const started = performance.now();
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    return res.ok ? { ok: true, detail: `HTTP 200 in ${Math.round(performance.now() - started)} ms` } : { ok: false, detail: `HTTP ${res.status}` };
+  } catch {
+    return { ok: false, detail: 'Not reachable' };
+  }
+};
+
+const tile = (tpl) => tpl.replace('{z}', '3').replace('{y}', '3').replace('{x}', '5');
+
+/** Browser-side sources (the browser talks to these directly). */
+const BROWSER_CHECKS = [
+  { name: 'Satellite imagery (Sentinel-2, EOX)', run: () => probeImage(tile(BASE_LAYERS.find((b) => b.id === 'sentinel').url)) },
+  { name: 'Satellite imagery (NASA Blue Marble)', run: () => probeImage(tile(BASE_LAYERS.find((b) => b.id === 'bluemarble').url)) },
+  { name: 'Night lights (NASA Black Marble)', run: () => probeImage(tile(NIGHT_LIGHTS.url)) },
+  { name: 'Precipitation radar (RainViewer)', run: () => probeJson(RADAR.metadataUrl) },
+  { name: 'Destination photos (Wikipedia)', run: () => probeJson('https://en.wikipedia.org/api/rest_v1/page/summary/Shillong') },
+];
+
+/** System Monitor — real, checked status of every part of AEGIS NEXUS. Nothing is hard-coded online. */
 export default function SystemPage() {
   const { health, refreshHealth } = useOutletContext();
-  const { theme, textScale, motion, setPref } = usePreferences();
+  const [browserRows, setBrowserRows] = useState(BROWSER_CHECKS.map((c) => ({ name: c.name, via: 'browser', state: 'checking' })));
 
+  const runBrowserChecks = useCallback(async () => {
+    setBrowserRows(BROWSER_CHECKS.map((c) => ({ name: c.name, via: 'browser', state: 'checking' })));
+    const results = await Promise.all(BROWSER_CHECKS.map((c) => c.run()));
+    setBrowserRows(
+      BROWSER_CHECKS.map((c, i) => ({
+        name: c.name,
+        via: 'browser',
+        state: results[i].ok ? 'online' : 'offline',
+        detail: results[i].detail,
+        checkedAt: new Date(),
+      }))
+    );
+  }, []);
+
+  useEffect(() => {
+    runBrowserChecks();
+  }, [runBrowserChecks]);
+
+  const checkAll = () => {
+    refreshHealth();
+    runBrowserChecks();
+  };
+
+  const online = health.state === 'online';
   const rows = [
-    {
-      name: 'Frontend application',
-      state: 'online',
-      detail: `Running in this browser (${import.meta.env.MODE} build)`,
-    },
+    { name: 'Frontend application', via: 'browser', state: 'online', detail: `Running (${import.meta.env.MODE} build)` },
     {
       name: 'Backend API',
+      via: 'network',
       state: health.state,
-      detail:
-        health.state === 'online'
-          ? `${API_URL} · ${health.latencyMs} ms`
-          : health.state === 'not-configured'
-            ? 'Set VITE_API_URL in frontend/.env.local'
-            : health.detail || 'Waiting for first check',
+      detail: online
+        ? `${API_URL} · ${health.latencyMs} ms`
+        : health.state === 'not-configured'
+          ? 'Set VITE_API_URL in frontend/.env.local'
+          : health.detail || 'Waiting for first check',
       checkedAt: health.checkedAt,
     },
-    sourceRow('Weather data (Open-Meteo)', 'open-meteo', health),
-    {
-      name: 'Assessment storage',
-      state: health.state === 'online' ? 'limited' : 'planned',
-      detail:
-        health.state === 'online'
-          ? `${health.detail.storage} — resets when the backend restarts (DynamoDB in Phase 7)`
-          : 'Requires the backend',
-    },
-    {
-      name: 'Globe imagery and terrain (Cesium)',
-      state: HAS_ION ? 'configured' : 'limited',
-      detail: HAS_ION
-        ? 'Cesium ion token set: satellite imagery and 3D terrain'
-        : 'OpenStreetMap imagery only. Add VITE_CESIUM_ION_TOKEN for satellite imagery and terrain',
-    },
-    health.state === 'online'
-      ? sourceRow('Location search (OpenStreetMap Nominatim)', 'nominatim', health)
-      : {
-          name: 'Location search (OpenStreetMap Nominatim)',
-          state: 'configured',
-          detail: 'Called directly from the browser (backend unavailable)',
-        },
-    health.state === 'online'
+    backendSource('Weather & elevation (Open-Meteo)', 'open-meteo', health),
+    backendSource('Location search (OpenStreetMap Nominatim)', 'nominatim', health),
+    backendSource('Road routing (OSRM)', 'osrm', health),
+    online
       ? {
           name: 'AI provider (JARVIS)',
+          via: 'backend',
           state: health.detail.ai_provider?.llm ? 'online' : 'limited',
-          detail: health.detail.ai_provider?.llm
-            ? `${health.detail.ai_provider.name} (LLM)`
-            : 'Local mode — rule-based command parser, no LLM connected',
+          detail: health.detail.ai_provider?.llm ? `${health.detail.ai_provider.name} (LLM)` : 'Local mode — rule-based command parser, no LLM connected',
         }
-      : { name: 'AI provider (JARVIS)', state: 'planned', detail: 'Requires the backend' },
-    { name: 'AWS services', state: 'planned', detail: 'Deployed in Phase 7' },
+      : { name: 'AI provider (JARVIS)', via: 'backend', state: 'planned', detail: 'Requires the backend' },
+    online
+      ? {
+          name: 'Assessment storage',
+          via: 'backend',
+          state: health.detail.storage === 'dynamodb' ? 'online' : 'limited',
+          detail: health.detail.storage === 'dynamodb' ? 'Amazon DynamoDB' : 'In memory — resets when the backend restarts',
+        }
+      : { name: 'Assessment storage', via: 'backend', state: 'planned', detail: 'Requires the backend' },
+    {
+      name: '3D terrain & Cesium imagery (Cesium ion)',
+      via: 'browser',
+      state: HAS_ION ? 'configured' : 'not-configured',
+      detail: HAS_ION ? 'Token set: Cesium World Terrain available' : 'No VITE_CESIUM_ION_TOKEN — terrain off, Sentinel-2 imagery used',
+    },
+    ...browserRows,
   ];
+
+  const counts = rows.reduce((m, r) => ({ ...m, [r.state]: (m[r.state] || 0) + 1 }), {});
 
   return (
     <div className="page">
       <PageHeader
-        icon={Settings}
-        eyebrow="Module · Phase 1"
-        title="System & Settings"
-        description="Real connection status for every service, and your display and accessibility preferences."
+        icon={Activity}
+        eyebrow="System monitor"
+        title="System Monitor"
+        description="Live, checked status of the backend, the AI provider and every data source. Preferences are in Settings."
+        actions={
+          <>
+            <button className="btn" onClick={checkAll} disabled={health.state === 'checking'}>
+              <RefreshCw size={16} aria-hidden="true" className={health.state === 'checking' ? 'spin' : undefined} /> Check everything
+            </button>
+            <Link className="btn" to="/settings">
+              Settings
+            </Link>
+          </>
+        }
       />
+
+      <section className="kpi-row" aria-label="System summary">
+        <div className="kpi glass">
+          <span className="kpi-label">Services online</span>
+          <span className="kpi-value">
+            {counts.online || 0}
+            <span className="kpi-of">/{rows.length}</span>
+          </span>
+          <span className="kpi-sub">
+            {counts.offline ? `${counts.offline} offline` : 'none offline'} · {counts.limited || 0} limited
+          </span>
+        </div>
+        <div className="kpi glass">
+          <span className="kpi-label">API latency</span>
+          <span className="kpi-value">{online ? `${health.latencyMs}` : '—'}<span className="kpi-of">{online ? ' ms' : ''}</span></span>
+          <span className="kpi-sub">/health round trip</span>
+        </div>
+        <div className="kpi glass">
+          <span className="kpi-label">Backend uptime</span>
+          <span className="kpi-value kpi-text mono">{online ? fmtUptime(health.detail.uptime_seconds) : '—'}</span>
+          <span className="kpi-sub mono">{online ? `v${health.detail.version}` : 'Not reachable'}</span>
+        </div>
+        <div className="kpi glass">
+          <span className="kpi-label">Cloud deployment</span>
+          <span className="kpi-value kpi-text">{online && health.detail.storage === 'dynamodb' ? 'AWS' : 'Local'}</span>
+          <span className="kpi-sub">{online && health.detail.storage === 'dynamodb' ? 'Lambda + DynamoDB' : 'Not deployed to AWS yet'}</span>
+        </div>
+      </section>
 
       <section className="glass panel" aria-labelledby="status-heading">
         <div className="panel-head">
           <h2 id="status-heading" className="section-title">
-            Connection status
+            Services and data sources
           </h2>
-          <button className="btn" onClick={refreshHealth} disabled={health.state === 'checking'}>
-            <RefreshCw size={16} aria-hidden="true" className={health.state === 'checking' ? 'spin' : undefined} />
-            Check again
-          </button>
+          <span className="subtle small">“via” shows whether the browser or the backend calls the service</span>
         </div>
         <div className="table-wrap">
           <table className="status-table">
@@ -126,6 +199,7 @@ export default function SystemPage() {
               <tr>
                 <th scope="col">Service</th>
                 <th scope="col">Status</th>
+                <th scope="col">Via</th>
                 <th scope="col">Detail</th>
                 <th scope="col">Last checked</th>
               </tr>
@@ -137,53 +211,13 @@ export default function SystemPage() {
                   <td>
                     <StatusPill state={r.state} />
                   </td>
-                  <td className="muted">{r.detail}</td>
-                  <td className="subtle mono">{formatTime(r.checkedAt)}</td>
+                  <td className="subtle mono">{r.via}</td>
+                  <td className="muted">{r.detail || '—'}</td>
+                  <td className="subtle mono">{fmtTime(r.checkedAt)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </section>
-
-      <section className="glass panel" aria-labelledby="prefs-heading">
-        <h2 id="prefs-heading" className="section-title">
-          Display and accessibility
-        </h2>
-        <p className="muted panel-copy">Saved on this device and applied immediately.</p>
-        <div className="settings-grid">
-          <Segmented
-            name="theme"
-            legend="Theme"
-            value={theme}
-            onChange={(v) => setPref('theme', v)}
-            options={[
-              { value: 'dark', label: 'Dark' },
-              { value: 'light', label: 'Light' },
-            ]}
-          />
-          <Segmented
-            name="textScale"
-            legend="Text size"
-            value={textScale}
-            onChange={(v) => setPref('textScale', v)}
-            options={[
-              { value: 'normal', label: 'Default' },
-              { value: 'large', label: 'Large' },
-              { value: 'xlarge', label: 'Extra large' },
-            ]}
-          />
-          <Segmented
-            name="motion"
-            legend="Motion"
-            value={motion}
-            onChange={(v) => setPref('motion', v)}
-            options={[
-              { value: 'system', label: 'Follow system' },
-              { value: 'reduce', label: 'Reduced' },
-              { value: 'full', label: 'Full' },
-            ]}
-          />
         </div>
       </section>
     </div>

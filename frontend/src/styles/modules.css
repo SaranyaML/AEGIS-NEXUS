@@ -1,0 +1,58 @@
+/* ==========================================================================
+   Predictive Winter Intelligence, Geospatial Intelligence, System Monitor,
+   Settings, and the new Command Centre cards
+   ========================================================================== */
+
+/* ---------------- KPI tiles ---------------- */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-4); }
+.kpi { display: flex; flex-direction: column; gap: 4px; padding: var(--sp-4) var(--sp-5); }
+.kpi-label { font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-subtle); }
+.kpi-value { font-family: var(--font-heading); font-weight: 700; font-size: var(--fs-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi-value.kpi-text { font-size: var(--fs-lg); }
+.kpi-of { font-size: var(--fs-md); color: var(--text-subtle); font-weight: 600; }
+.kpi-sub { font-size: var(--fs-xs); color: var(--text-muted); }
+
+.forecast-summary p:first-of-type { font-size: var(--fs-md); max-width: 90ch; }
+
+/* ---------------- Risk-by-day heat table ---------------- */
+.heat-table td.heat-cell {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+  border-bottom: 2px solid var(--surface-solid);
+}
+.heat-cell.lvl-low { background: rgba(54, 185, 138, 0.14); }
+.heat-cell.lvl-moderate { background: rgba(108, 166, 217, 0.22); }
+.heat-cell.lvl-high { background: rgba(242, 184, 75, 0.30); }
+.heat-cell.lvl-severe { background: rgba(239, 98, 98, 0.32); }
+.heat-table th a { color: var(--text); }
+.heat-table th a:hover { color: var(--accent-text); text-decoration: underline; }
+
+/* ---------------- Dashboard sparkline ---------------- */
+.spark { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 120px; }
+.spark-day { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; }
+.spark-value { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+.spark-track { flex: 1; width: 100%; max-width: 24px; display: flex; align-items: flex-end; border-radius: 4px 4px 0 0; background: var(--surface); }
+.spark-bar { display: block; width: 100%; border-radius: 4px 4px 0 0; }
+.spark-bar.lvl-low { background: var(--success); }
+.spark-bar.lvl-moderate { background: var(--info); }
+.spark-bar.lvl-high { background: var(--warning); }
+.spark-bar.lvl-severe { background: var(--critical); }
+.spark-bar.lvl-none { background: var(--disabled); }
+.spark-label { font-size: 11px; color: var(--text-subtle); }
+
+/* ---------------- Geospatial ---------------- */
+.geo-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-3); }
+.geo-toolbar .inline-form { flex: 1; min-width: 260px; max-width: 560px; }
+.geo-toolbar .filter-row { align-items: center; }
+.geo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-4); }
+.geo-col { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); }
+.geo-col .place-title { font-size: var(--fs-lg); }
+.geo-full { min-height: 2.6em; }
+.geo-col .place-actions { margin-top: auto; }
+
+/* ---------------- Settings / monitor ---------------- */
+.settings-note { margin-top: var(--sp-4); }
+#data-heading + .settings-note { margin: 0 0 var(--sp-4); }
