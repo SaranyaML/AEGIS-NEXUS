@@ -41,6 +41,18 @@ function DataBlock({ data, onSuggest }) {
         </ul>
       </div>
     );
+  if (data.type === 'trip')
+    return (
+      <div className="jv-card">
+        <div className="jv-card-head">
+          <strong>
+            {data.distance_km} km · {Math.floor(data.duration_min / 60)} h {data.duration_min % 60} min
+          </strong>
+          {data.risk.score !== null && <RiskBadge level={data.risk.level} score={data.risk.score} />}
+        </div>
+        <div className="jv-card-meta">Estimated cost ₹{data.budget_total.toLocaleString('en-IN')} one way (assumptions on the Travel page)</div>
+      </div>
+    );
   if (data.type === 'risk' || data.type === 'comparison')
     return (
       <div className="jv-cards">

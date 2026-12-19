@@ -14,12 +14,12 @@ const EarthPage = lazy(() => import('./pages/EarthPage.jsx'));
 const PageLoading = () => (
   <div className="page-loading" role="status">
     <LoaderCircle size={28} className="spin" aria-hidden="true" />
-    <span>Loading 3D Earth…</span>
+    <span>Loading 3D engine…</span>
   </div>
 );
 import JarvisPage from './pages/JarvisPage.jsx';
 import RiskPage from './pages/RiskPage.jsx';
-import TravelPage from './pages/TravelPage.jsx';
+const TravelPage = lazy(() => import('./pages/TravelPage.jsx'));
 import ChristmasPage from './pages/ChristmasPage.jsx';
 import ResourcesPage from './pages/ResourcesPage.jsx';
 import AlertsPage from './pages/AlertsPage.jsx';
@@ -53,7 +53,14 @@ export default function App() {
                   />
                   <Route path="jarvis" element={<JarvisPage />} />
                   <Route path="risk" element={<RiskPage />} />
-                  <Route path="travel" element={<TravelPage />} />
+                  <Route
+                    path="travel"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <TravelPage />
+                      </Suspense>
+                    }
+                  />
                   <Route path="christmas" element={<ChristmasPage />} />
                   <Route path="resources" element={<ResourcesPage />} />
                   <Route path="alerts" element={<AlertsPage />} />

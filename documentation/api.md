@@ -15,6 +15,8 @@ Upstream provider failures return **502** with a safe, user-readable `detail` me
 | GET | `/api/risk?lat=&lon=&name=` | Rule-based winter-risk assessment for the next 24 h + daily scores for 7 days |
 | POST | `/api/risk/batch` | Up to 12 locations `{locations:[{name, lat?, lon?}]}`; names without coordinates are geocoded |
 | GET | `/api/risk/methodology` | Every factor, threshold and point value used by the engine |
+| POST | `/api/travel/plan` | `{origin, destination, depart?, mode: road\|train\|flight}` → route, weather/risk at each point's arrival time, departure options (±6 h), checklist, budget estimate. Road via OSRM (free-flow, no traffic); train/flight are planning-only estimates |
+| GET | `/api/christmas/destinations` | Curated **sample** destinations with live weather and risk (photos are fetched by the browser from Wikipedia) |
 | POST | `/api/jarvis` | `{message, context:{last_location?, last_intent?, watchlist?}}` → `{intent, reply, data, actions[], context}` |
 | GET | `/api/jarvis/suggestions` | Suggested commands and the active provider |
 | GET | `/api/assessments/recent` | Recently generated assessments (in-memory store; DynamoDB in Phase 7) |
@@ -39,4 +41,6 @@ Scores are planning estimates from forecast data, **not official warnings**.
 ## Data sources & licences
 
 - Weather, archive, elevation: [Open-Meteo](https://open-meteo.com) — CC BY 4.0, no key.
+- Road routing: [OSRM demo server](https://project-osrm.org) on OpenStreetMap data — light use, cached, 1 req/s.
+- Destination photos: Wikipedia REST API, loaded by the browser, credited on each card (CC BY-SA).
 - Geocoding & boundaries: [OpenStreetMap Nominatim](https://nominatim.org) — © OpenStreetMap contributors, ODbL; usage policy respected (identifying User-Agent, ≤ 1 req/s, caching).

@@ -6,7 +6,10 @@ import time
 from fastapi import APIRouter, HTTPException, Query
 
 from app import __version__
-from app.schemas import BatchRiskRequest, JarvisRequest
+from datetime import datetime
+
+from app.schemas import BatchRiskRequest, JarvisRequest, TravelRequest
+from app.services import christmas, travel
 from app.services.jarvis import assistant as jarvis_assistant
 from app.services import geocoding, open_meteo, risk_engine
 from app.services.intelligence import assess_location, assess_named
@@ -92,6 +95,26 @@ async def risk_batch(body: BatchRiskRequest):
 @router.get("/api/risk/methodology", tags=["risk"])
 async def risk_methodology():
     return risk_engine.methodology()
+
+
+@router.post("/api/travel/plan", tags=["travel"])
+async def travel_plan(body: TravelRequest):
+    """Route, weather and winter risk along the way, departure advice and checklist (planning only)."""
+    if body.depart:
+        try:
+            datetime.fromisoformat(body.depart.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="depart must be an ISO 8601 date-time.") from exc
+    try:
+        return await travel.plan_trip(body.origin.model_dump(), body.destination.model_dump(), body.depart, body.mode)
+    except UpstreamError as exc:
+        raise _upstream(exc) from exc
+
+
+@router.get("/api/christmas/destinations", tags=["christmas"])
+async def christmas_destinations():
+    """Sample destinations with live weather + risk and Wikipedia photos."""
+    return await christmas.listing()
 
 
 @router.post("/api/jarvis", tags=["jarvis"])

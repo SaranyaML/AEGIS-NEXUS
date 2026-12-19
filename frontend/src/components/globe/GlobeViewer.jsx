@@ -56,7 +56,7 @@ function createImageryLayer(id) {
  * Ref methods: home(), zoomIn(), zoomOut()
  */
 const GlobeViewer = forwardRef(function GlobeViewer(
-  { imagery, place, showBoundary, pickedPoint, onPick, onReady, reduceMotion, markers },
+  { imagery = 'osm', place, showBoundary, pickedPoint, onPick, onReady, reduceMotion, markers, route },
   ref
 ) {
   const containerRef = useRef(null);
@@ -292,6 +292,40 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       viewer.scene.requestRender();
     };
   }, [markers, ready]);
+
+  // ---- Route line (NEXUS Travel): draw and fit the camera to it ----
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!ready || !viewer || !route?.length) return undefined;
+    const positions = Cartesian3.fromDegreesArray(route.flat());
+    const line = viewer.entities.add({
+      polyline: {
+        positions,
+        width: 4,
+        material: imagery === 'osm' ? STEEL : ICE,
+        clampToGround: HAS_ION,
+      },
+    });
+    const lons = route.map((p) => p[0]);
+    const lats = route.map((p) => p[1]);
+    const padLon = Math.max(0.3, (Math.max(...lons) - Math.min(...lons)) * 0.15);
+    const padLat = Math.max(0.3, (Math.max(...lats) - Math.min(...lats)) * 0.15);
+    viewer.camera.flyTo({
+      destination: Rectangle.fromDegrees(
+        Math.min(...lons) - padLon,
+        Math.min(...lats) - padLat,
+        Math.max(...lons) + padLon,
+        Math.max(...lats) + padLat
+      ),
+      duration: flyDuration,
+    });
+    viewer.scene.requestRender();
+    return () => {
+      if (viewer.isDestroyed()) return;
+      viewer.entities.remove(line);
+      viewer.scene.requestRender();
+    };
+  }, [route, imagery, ready, flyDuration]);
 
   // ---- Imperative camera controls (used by on-screen, keyboard-accessible buttons) ----
   useImperativeHandle(

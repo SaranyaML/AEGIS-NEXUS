@@ -1,5 +1,7 @@
 """Request models (validated by Pydantic)."""
 
+from typing import Literal
+
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -19,6 +21,13 @@ class BatchRiskRequest(BaseModel):
     locations: list[LocationInput] = Field(min_length=1, max_length=12)
 
 
+class TravelRequest(BaseModel):
+    origin: LocationInput
+    destination: LocationInput
+    depart: str | None = Field(default=None, max_length=40, description="ISO 8601 departure time (default: now)")
+    mode: Literal["road", "train", "flight"] = "road"
+
+
 class LastLocation(BaseModel):
     name: str = Field(max_length=120)
     full_name: str | None = Field(default=None, max_length=300)
@@ -27,8 +36,15 @@ class LastLocation(BaseModel):
     lon: float = Field(ge=-180, le=180)
 
 
+class LastTrip(BaseModel):
+    origin: str = Field(max_length=80)
+    destination: str = Field(max_length=80)
+    mode: Literal["road", "train", "flight"] = "road"
+
+
 class JarvisContext(BaseModel):
     last_location: LastLocation | None = None
+    last_trip: LastTrip | None = None
     last_intent: str | None = Field(default=None, max_length=40)
     watchlist: list[LocationInput] = Field(default_factory=list, max_length=12)
 

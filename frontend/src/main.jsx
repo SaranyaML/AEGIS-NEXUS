@@ -9,6 +9,7 @@ import './styles/dashboard.css';
 import './styles/earth.css';
 import './styles/risk.css';
 import './styles/jarvis.css';
+import './styles/travel.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(

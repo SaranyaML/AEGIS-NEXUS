@@ -28,7 +28,7 @@ export function JarvisProvider({ children }) {
   const toast = useToast();
 
   const [messages, setMessages] = useLocalStorage('aegis.jarvis.messages', []);
-  const [convo, setConvo] = useLocalStorage('aegis.jarvis.context', { last_location: null, last_intent: null });
+  const [convo, setConvo] = useLocalStorage('aegis.jarvis.context', { last_location: null, last_intent: null, last_trip: null });
   const [voiceReplies, setVoiceReplies] = useLocalStorage('aegis.jarvis.voice', false);
   const [status, setStatus] = useState('idle'); // idle | thinking | listening | speaking | error
   const [open, setOpen] = useState(false);
@@ -91,6 +91,7 @@ export function JarvisProvider({ children }) {
         const context = {
           last_location: convo.last_location,
           last_intent: convo.last_intent,
+          last_trip: convo.last_trip || null,
           watchlist: watchlist.slice(0, 12).map((w) => ({ name: w.name, ...(w.lat !== undefined ? { lat: w.lat, lon: w.lon } : {}) })),
         };
         const res = await api.jarvis(text, context);
@@ -159,7 +160,7 @@ export function JarvisProvider({ children }) {
 
   const clear = useCallback(() => {
     setMessages([]);
-    setConvo({ last_location: null, last_intent: null });
+    setConvo({ last_location: null, last_intent: null, last_trip: null });
     setStatus('idle');
   }, [setMessages, setConvo]);
 

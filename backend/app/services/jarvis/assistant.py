@@ -9,6 +9,7 @@ import uuid
 from typing import Any
 from urllib.parse import quote, urlencode
 
+from app.services import christmas, travel
 from app.services.geocoding import search
 from app.services.intelligence import assess_location, assess_named
 from app.services.jarvis.parser import is_pronoun, parse
@@ -83,6 +84,7 @@ class Assistant:
         self.data: dict[str, Any] | None = None
         self.last_location = self.context.get("last_location")
         self.last_intent = self.context.get("last_intent")
+        self.last_trip = self.context.get("last_trip")
 
     # ---------- helpers ----------
     async def locate(self, place: str) -> dict[str, Any] | None:
@@ -130,7 +132,7 @@ class Assistant:
             "reply": reply,
             "data": self.data,
             "actions": self.actions,
-            "context": {"last_location": self.last_location, "last_intent": self.last_intent},
+            "context": {"last_location": self.last_location, "last_intent": self.last_intent, "last_trip": self.last_trip},
             "generated_at": utc_now_iso(),
         }
 
@@ -276,26 +278,96 @@ class Assistant:
             + f"it feels coldest in {coldest['name']} ({_fmt_t(coldest['assessment']['current']['apparent'])})."
         )
 
-    async def do_plan_trip(self, a: str, b: str) -> str:
-        loc_a, loc_b = await self.locate(a), await self.locate(b)
+    async def _plan(self, origin: str, destination: str, mode: str = "road") -> dict[str, Any] | str:
+        loc_a, loc_b = await self.locate(origin), await self.locate(destination)
         if not loc_a:
-            return self.not_found(a)
+            return self.not_found(origin)
         if not loc_b:
-            return self.not_found(b)
-        self.navigate("/travel?" + urlencode({"from": loc_a["name"], "to": loc_b["name"]}), "Open NEXUS Travel")
-        return f"Opening NEXUS Travel for {loc_a['name']} to {loc_b['name']}."
+            return self.not_found(destination)
+        plan = await travel.plan_trip(
+            {"name": loc_a["name"], "lat": loc_a["lat"], "lon": loc_a["lon"]},
+            {"name": loc_b["name"], "lat": loc_b["lat"], "lon": loc_b["lon"]},
+            None,
+            mode,
+        )
+        self.last_trip = {"origin": loc_a["name"], "destination": loc_b["name"], "mode": mode}
+        return plan
+
+    def _trip_path(self) -> str:
+        t = self.last_trip
+        return "/travel?" + urlencode({"from": t["origin"], "to": t["destination"], "mode": t["mode"]})
+
+    async def do_plan_trip(self, a: str, b: str) -> str:
+        plan = await self._plan(a, b)
+        if isinstance(plan, str):
+            return plan
+        self.navigate(self._trip_path(), "Open NEXUS Travel")
+        r = plan["route_risk"]
+        hours, mins = divmod(plan["duration_min"], 60)
+        risk = f"Route risk is {r['level']['label']} ({r['score']})" if r["score"] is not None else "Route weather is unavailable"
+        factors = f", mainly {', '.join(f.lower() for f in r['main_factors'][:2])}" if r["main_factors"] else ""
+        self.data = {"type": "trip", "distance_km": plan["distance_km"], "duration_min": plan["duration_min"], "risk": r, "advice": plan["advice"], "budget_total": plan["budget"]["total"]}
+        return (
+            f"{plan['origin']['name']} to {plan['destination']['name']} by road: {plan['distance_km']} km, about "
+            f"{hours} h {mins} min without traffic. {risk} if you leave now{factors}. "
+            f"{plan['advice'] or ''} I've opened NEXUS Travel with the route on the globe."
+        ).replace("  ", " ")
 
     async def do_route_weather(self) -> str:
-        self.navigate("/travel", "Open NEXUS Travel")
-        return "Opening NEXUS Travel. Plan a route there and I'll show weather and risk along it."
+        if not self.last_trip:
+            self.navigate("/travel", "Open NEXUS Travel")
+            return "Tell me the trip first, for example “Plan a trip from Guntur to Hyderabad”."
+        plan = await self._plan(self.last_trip["origin"], self.last_trip["destination"], self.last_trip["mode"])
+        if isinstance(plan, str):
+            return plan
+        self.navigate(self._trip_path(), "Open route", auto=False)
+        pts = [p for p in plan["points"] if p.get("available")]
+        if not pts:
+            return "Weather along this route is not available right now."
+        worst = max(pts, key=lambda p: p["score"])
+        temps = [p["temperature"] for p in pts if isinstance(p["temperature"], (int, float))]
+        vis = [p["visibility"] for p in pts if isinstance(p["visibility"], (int, float))]
+        risk_line = (
+            "No winter-risk threshold is met anywhere along the route."
+            if worst["score"] == 0
+            else f"Highest risk is at {worst['label']} ({worst['score']}, {worst['level']['label']}), mainly {', '.join(f.lower() for f in worst['main_factors'])}."
+        )
+        return (
+            f"Along {plan['origin']['name']} → {plan['destination']['name']} if you leave now: temperatures "
+            f"{_fmt_t(min(temps))} to {_fmt_t(max(temps))}, {_fmt_vis(min(vis))} at the worst point. "
+            f"{risk_line} {plan['advice'] or ''}"
+        ).strip()
 
     async def do_christmas(self) -> str:
+        data = await christmas.listing()
+        ok = [d for d in data["destinations"] if d["risk"]]
+        best = sorted(ok, key=lambda d: d["risk"]["score"])[:3]
         self.navigate("/christmas", "Open Christmas Explorer")
-        return "Opening Christmas Explorer."
+        self.data = {
+            "type": "risk",
+            "items": [
+                {
+                    "name": d["name"], "lat": d["lat"], "lon": d["lon"], "score": d["risk"]["score"], "level": d["risk"]["level"],
+                    "main_factors": d["risk"]["main_factors"], "temperature": d["weather"]["temperature"], "apparent": d["weather"]["apparent"],
+                    "visibility": d["weather"]["visibility"], "description": d["weather"]["description"], "precautions": [],
+                }
+                for d in best
+            ],
+        }
+        names = ", ".join(f"{d['name']} ({d['risk']['level']['label']}, {round(d['weather']['temperature'])}°C)" for d in best)
+        return f"From {len(ok)} sample Christmas destinations, the lowest winter risk right now: {names}. These are curated examples, not verified event listings."
 
     async def do_budget(self) -> str:
-        self.navigate("/travel", "Open NEXUS Travel")
-        return "Budget estimates are part of NEXUS Travel: plan a route there to see an itemised estimate."
+        if not self.last_trip:
+            self.navigate("/travel", "Open NEXUS Travel")
+            return "Plan a trip first (for example “Plan a trip from Guntur to Hyderabad”) and I'll estimate its budget."
+        plan = await self._plan(self.last_trip["origin"], self.last_trip["destination"], self.last_trip["mode"])
+        if isinstance(plan, str):
+            return plan
+        b = plan["budget"]
+        self.navigate(self._trip_path(), "Adjust in NEXUS Travel", auto=False)
+        parts = "; ".join(f"{i['label']} ₹{i['amount']:,}" for i in b["items"])
+        return f"Estimated one-way cost for {plan['origin']['name']} → {plan['destination']['name']}: ₹{b['total']:,} ({parts}). {b['label']}"
 
     async def do_checklist(self) -> str:
         self.data = {"type": "checklist", "title": "Winter travel checklist (general guidance)", "items": WINTER_CHECKLIST}
