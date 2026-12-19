@@ -28,7 +28,7 @@
   gap: var(--sp-3);
 }
 .logo-text {
-  font-weight: 700;
+  font-weight: 500;
   font-size: var(--fs-lg);
   letter-spacing: 0.08em;
   color: var(--text);
@@ -96,7 +96,7 @@
 .nav-item.is-active {
   background: var(--accent-soft);
   color: var(--accent-text);
-  font-weight: 600;
+  font-weight: 500;
 }
 .nav-item.is-active::before {
   content: '';
@@ -218,7 +218,7 @@
 .intro-title {
   margin-top: var(--sp-6);
   font-size: var(--fs-3xl);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.14em;
 }
 .intro-tagline {

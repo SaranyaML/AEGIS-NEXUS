@@ -138,7 +138,7 @@ export default function SystemPage() {
                     <StatusPill state={r.state} />
                   </td>
                   <td className="muted">{r.detail}</td>
-                  <td className="subtle">{formatTime(r.checkedAt)}</td>
+                  <td className="subtle mono">{formatTime(r.checkedAt)}</td>
                 </tr>
               ))}
             </tbody>

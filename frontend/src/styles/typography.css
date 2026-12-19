@@ -1,0 +1,105 @@
+/* ==========================================================================
+   AEGIS NEXUS typography system (loaded last so it wins the cascade)
+     Headings & branding ... Space Grotesk 600 / 700
+     Body & UI ............ Inter 400 / 500
+     Technical data ....... IBM Plex Mono 400 / 500
+   Only these weights are loaded, so nothing is synthesised ("faux bold").
+   ========================================================================== */
+
+body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  line-height: var(--lh-body);
+}
+strong,
+b,
+th {
+  font-weight: 500;
+}
+
+/* ---------- Headings: Space Grotesk 700 (primary titles, branding) ---------- */
+h1,
+.page-title,
+.hero-title,
+.intro-title,
+.jarvis-name,
+.logo-text,
+.place-title,
+.risk-score-num {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.02em;
+}
+.logo-text,
+.jarvis-name,
+.intro-title {
+  letter-spacing: 0.08em;
+}
+
+/* ---------- Headings: Space Grotesk 600 (section and card titles) ---------- */
+h2,
+h3,
+h4,
+.section-title,
+.panel-card-title h2,
+.chart-title,
+.empty-state-title,
+.dialog-title,
+.xmas-title,
+.module-card-title,
+.jv-panel-title strong,
+.lp-head strong,
+.travel-summary .section-title {
+  font-family: var(--font-heading);
+  font-weight: 600;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.01em;
+}
+
+/* Small uppercase labels stay in Inter for legibility */
+.page-eyebrow,
+.earth-section-title,
+.lp-section legend,
+.jarvis-status,
+.status-table thead th {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
+
+/* ---------- Technical data: IBM Plex Mono ---------- */
+code,
+kbd,
+.mono,
+.facts dd,
+.num,
+.risk-count,
+.risk-range,
+.factor-points,
+.wx-temp,
+.risk-badge-score,
+.earth-preview-stats dd,
+.chart-tooltip strong,
+.globe-loading,
+.jv-meta time,
+.formula,
+.kv-grid dd {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.facts dd,
+.kv-grid dd {
+  font-size: 0.82rem;
+}
+.risk-range,
+.jv-meta time {
+  font-weight: 400;
+}
+
+/* Chart axes and labels are data → mono */
+.recharts-cartesian-axis-tick text,
+.recharts-label {
+  font-family: var(--font-mono);
+}

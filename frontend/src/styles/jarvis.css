@@ -23,7 +23,7 @@
 
 .jarvis-status {
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--accent-text);

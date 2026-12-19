@@ -20,8 +20,12 @@
   --disabled: #8493A5;
 
   /* ---- Typography ---- */
+  /* Headings: Space Grotesk 600/700 · Body: Inter 400/500 · Technical data: IBM Plex Mono 400/500 */
+  --font-heading: 'Space Grotesk', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+  --font-mono: 'IBM Plex Mono', 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+  --lh-tight: 1.15;
+  --lh-body: 1.55;
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
   --fs-md: 1rem;

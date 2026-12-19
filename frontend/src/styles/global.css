@@ -77,7 +77,7 @@ button:disabled { cursor: not-allowed; }
   background: var(--accent);
   color: var(--accent-contrast);
   border-radius: var(--radius-sm);
-  font-weight: 600;
+  font-weight: 500;
   transition: top var(--dur-fast) var(--ease);
 }
 .skip-link:focus { top: var(--sp-3); }
@@ -118,7 +118,7 @@ button:disabled { cursor: not-allowed; }
   border: 1px solid var(--border-strong);
   background: var(--surface-raised);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
     transform var(--dur-fast) var(--ease);
 }
@@ -154,7 +154,7 @@ button:disabled { cursor: not-allowed; }
   padding: 2px 10px;
   border-radius: var(--radius-pill);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.02em;
   border: 1px solid var(--border);
   background: var(--accent-soft);

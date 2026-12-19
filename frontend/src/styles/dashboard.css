@@ -38,7 +38,7 @@
   flex-wrap: wrap;
 }
 .cc-status > div { display: flex; align-items: center; gap: var(--sp-2); }
-.cc-status dt { font-size: var(--fs-xs); color: var(--text-subtle); font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.cc-status dt { font-size: var(--fs-xs); color: var(--text-subtle); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
 .cc-status dd { margin: 0; }
 
 /* ---------------- Panel card ---------------- */
@@ -62,7 +62,7 @@
   flex-wrap: wrap;
   min-width: 0;
 }
-.panel-card-title h2 { font-size: var(--fs-md); font-weight: 600; }
+.panel-card-title h2 { font-size: var(--fs-md); font-weight: 500; }
 .panel-card-icon {
   display: grid;
   place-items: center;
@@ -82,7 +82,7 @@
   border: 0;
   background: none;
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--accent-text);
   border-radius: var(--radius-sm);
 }
@@ -161,9 +161,9 @@
   font-size: var(--fs-sm);
 }
 .risk-swatch { width: 12px; height: 12px; border-radius: 3px; }
-.risk-name { font-weight: 600; }
+.risk-name { font-weight: 500; }
 .risk-range { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
-.risk-count { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.risk-count { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ---------------- JARVIS commands ---------------- */
 .command-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -201,10 +201,28 @@
 .earth-preview-text .muted { font-size: var(--fs-sm); max-width: 42ch; }
 .earth-preview-stats { display: flex; gap: var(--sp-6); margin: var(--sp-1) 0 0; }
 .earth-preview-stats dt { font-size: var(--fs-xs); color: var(--text-subtle); }
-.earth-preview-stats dd { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
-.earth-preview-art { position: relative; display: grid; place-items: center; }
-.earth-preview-art svg { width: 100%; max-width: 240px; height: auto; overflow: visible; }
-.earth-preview-badge { position: absolute; bottom: 0; right: 0; }
+.earth-preview-stats dd { margin: 0; font-size: var(--fs-lg); font-weight: 500; }
+.earth-preview-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.earth-preview-globe {
+  position: relative;
+  height: 280px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #0B1726;
+  border: 1px solid var(--border);
+}
+/* The globe is a preview: clicks go to the card link, credits stay visible but compact. */
+.earth-preview-globe .globe-canvas { pointer-events: none; }
+.earth-preview-globe .cesium-widget-credits { font-size: 9px; max-width: 100%; }
+.earth-preview-placeholder { position: absolute; inset: 0; display: grid; place-items: center; }
+.earth-preview-orb {
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(185, 232, 245, 0.35), rgba(29, 53, 82, 0.6) 60%, rgba(11, 23, 38, 0.9));
+  box-shadow: 0 0 40px rgba(108, 166, 217, 0.25);
+  animation: orb-breathe 2.4s ease-in-out infinite;
+}
 
 .globe-halo { fill: none; stroke: var(--accent); stroke-opacity: 0.12; stroke-width: 10; }
 .globe-body { stroke: var(--accent); stroke-opacity: 0.5; stroke-width: 1; }
@@ -231,7 +249,7 @@
 }
 .dialog::backdrop { background: rgba(11, 23, 38, 0.6); backdrop-filter: blur(3px); }
 .dialog-inner { padding: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-3); }
-.dialog-title { font-size: var(--fs-lg); font-weight: 600; }
+.dialog-title { font-size: var(--fs-lg); font-weight: 500; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-3); }
 .btn-danger { background: var(--critical); border-color: var(--critical); color: #fff; }
 .btn-danger:hover:not(:disabled) { background: var(--critical); filter: brightness(1.08); }

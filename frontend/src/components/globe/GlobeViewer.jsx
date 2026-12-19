@@ -94,6 +94,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
     reduceMotion,
     markers,
     route,
+    interactive = true,
   },
   ref
 ) {
@@ -175,6 +176,9 @@ const GlobeViewer = forwardRef(function GlobeViewer(
         scene.requestRender();
       }
     });
+
+    // Preview mode: no camera input (page scroll and clicks pass through to the surrounding link).
+    if (!interactive) scene.screenSpaceCameraController.enableInputs = false;
 
     const handler = new ScreenSpaceEventHandler(scene.canvas);
     handler.setInputAction((click) => {
@@ -337,7 +341,7 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       },
       label: {
         text: place.name,
-        font: '600 14px Inter, Segoe UI, sans-serif',
+        font: '500 14px Inter, Segoe UI, sans-serif',
         fillColor: Color.WHITE,
         outlineColor: NAVY,
         outlineWidth: 4,
@@ -432,18 +436,20 @@ const GlobeViewer = forwardRef(function GlobeViewer(
           heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
-        label: {
-          text: m.label,
-          font: '600 13px Inter, Segoe UI, sans-serif',
-          fillColor: Color.WHITE,
-          outlineColor: NAVY,
-          outlineWidth: 4,
-          style: LabelStyle.FILL_AND_OUTLINE,
-          verticalOrigin: VerticalOrigin.BOTTOM,
-          pixelOffset: new Cartesian2(0, -16),
-          heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
+        label: m.label
+          ? {
+              text: m.label,
+              font: '500 13px Inter, Segoe UI, sans-serif',
+              fillColor: Color.WHITE,
+              outlineColor: NAVY,
+              outlineWidth: 4,
+              style: LabelStyle.FILL_AND_OUTLINE,
+              verticalOrigin: VerticalOrigin.BOTTOM,
+              pixelOffset: new Cartesian2(0, -16),
+              heightReference: HAS_ION ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            }
+          : undefined,
       })
     );
     viewer.scene.requestRender();
