@@ -1,6 +1,8 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext.jsx';
+import { ToastProvider } from './context/ToastContext.jsx';
+import { WorkspaceProvider } from './context/WorkspaceContext.jsx';
 import AppLayout from './layouts/AppLayout.jsx';
 import CommandCentre from './pages/CommandCentre.jsx';
 import EarthPage from './pages/EarthPage.jsx';
@@ -23,22 +25,26 @@ export default function App() {
   return (
     <PreferencesProvider>
       <MotionPreference>
-        <BrowserRouter>
-          <Routes>
-            <Route element={<AppLayout />}>
-              <Route index element={<CommandCentre />} />
-              <Route path="earth" element={<EarthPage />} />
-              <Route path="jarvis" element={<JarvisPage />} />
-              <Route path="risk" element={<RiskPage />} />
-              <Route path="travel" element={<TravelPage />} />
-              <Route path="christmas" element={<ChristmasPage />} />
-              <Route path="resources" element={<ResourcesPage />} />
-              <Route path="alerts" element={<AlertsPage />} />
-              <Route path="system" element={<SystemPage />} />
-              <Route path="*" element={<NotFound />} />
-            </Route>
-          </Routes>
-        </BrowserRouter>
+        <ToastProvider>
+          <WorkspaceProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route element={<AppLayout />}>
+                  <Route index element={<CommandCentre />} />
+                  <Route path="earth" element={<EarthPage />} />
+                  <Route path="jarvis" element={<JarvisPage />} />
+                  <Route path="risk" element={<RiskPage />} />
+                  <Route path="travel" element={<TravelPage />} />
+                  <Route path="christmas" element={<ChristmasPage />} />
+                  <Route path="resources" element={<ResourcesPage />} />
+                  <Route path="alerts" element={<AlertsPage />} />
+                  <Route path="system" element={<SystemPage />} />
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </WorkspaceProvider>
+        </ToastProvider>
       </MotionPreference>
     </PreferencesProvider>
   );

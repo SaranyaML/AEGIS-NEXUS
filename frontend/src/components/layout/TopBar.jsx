@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Bell, Bot, Menu, Moon, Search, Sun } from 'lucide-react';
 import { usePreferences } from '../../context/PreferencesContext.jsx';
 import StatusPill from '../ui/StatusPill.jsx';
+import { useWorkspace } from '../../context/WorkspaceContext.jsx';
 
 /**
  * Top navigation: mobile menu button, global location search,
@@ -11,6 +12,7 @@ import StatusPill from '../ui/StatusPill.jsx';
 export default function TopBar({ onOpenMobileNav, health }) {
   const { theme, toggleTheme } = usePreferences();
   const navigate = useNavigate();
+  const { logActivity } = useWorkspace();
   const [query, setQuery] = useState('');
 
   const onSearch = (e) => {
@@ -18,7 +20,9 @@ export default function TopBar({ onOpenMobileNav, health }) {
     const q = query.trim().slice(0, 120);
     if (!q) return;
     // Location search is resolved on the 3D Earth page.
-    navigate(`/earth?q=${encodeURIComponent(q)}`);
+    const path = `/earth?q=${encodeURIComponent(q)}`;
+    logActivity('search', `Searched “${q}”`, path);
+    navigate(path);
   };
 
   return (

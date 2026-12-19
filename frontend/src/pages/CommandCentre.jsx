@@ -1,75 +1,120 @@
 import { Link, useOutletContext } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { Bot, Globe } from 'lucide-react';
 import ModuleCard from '../components/ui/ModuleCard.jsx';
 import StatusPill from '../components/ui/StatusPill.jsx';
+import EarthPreview from '../components/dashboard/EarthPreview.jsx';
+import WatchlistPanel from '../components/dashboard/WatchlistPanel.jsx';
+import WeatherOverviewPanel from '../components/dashboard/WeatherOverviewPanel.jsx';
+import RiskOverviewPanel from '../components/dashboard/RiskOverviewPanel.jsx';
+import AlertsPanel from '../components/dashboard/AlertsPanel.jsx';
+import JarvisShortcutsPanel from '../components/dashboard/JarvisShortcutsPanel.jsx';
+import TravelSummaryPanel from '../components/dashboard/TravelSummaryPanel.jsx';
+import RecentActivityPanel from '../components/dashboard/RecentActivityPanel.jsx';
 import { MODULES } from '../config/modules.js';
+import { useNow } from '../hooks/useNow.js';
+import { timeZoneName } from '../utils/format.js';
 
-/**
- * Command Centre — the landing dashboard.
- * Phase 1: navigation hub with real backend status. Live widgets arrive in Phase 2+.
- */
+const greeting = (h) => (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
+
+// Staggered entrance for dashboard sections (disabled automatically under reduced motion).
+const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
+const item = { hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] } } };
+
+/** Command Centre — landing dashboard. Every panel links to the module that owns its data. */
 export default function CommandCentre() {
   const { health } = useOutletContext();
-  const modules = MODULES.filter((m) => m.id !== 'command');
+  const now = useNow(30000);
+  const secondary = MODULES.filter((m) => ['resources', 'christmas', 'system'].includes(m.id));
+
+  const dateText = now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const timeText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <div className="page">
-      <section className="hero glass">
-        <div className="hero-text">
-          <p className="page-eyebrow">Winter Intelligence Platform</p>
+    <motion.div className="page" variants={container} initial="hidden" animate="show">
+      <motion.section className="cc-hero glass" variants={item}>
+        <div className="cc-hero-text">
+          <p className="page-eyebrow">Command Centre</p>
           <h1 className="hero-title">
-            Command <span className="logo-accent">Centre</span>
+            {greeting(now.getHours())}. <span className="logo-accent">Stay ahead of winter.</span>
           </h1>
-          <p className="hero-tagline">Predict. Explore. Travel. Protect.</p>
-          <p className="muted hero-copy">
-            AEGIS NEXUS brings together weather data, transparent winter-risk scoring, a real-world 3D globe and
-            travel planning, all driven by the NEXUS JARVIS assistant.
+          <p className="muted">
+            <time dateTime={now.toISOString()}>
+              {dateText} · {timeText} {timeZoneName(now)}
+            </time>
           </p>
+        </div>
+        <div className="cc-hero-side">
+          <dl className="cc-status" aria-label="System status">
+            <div>
+              <dt>Backend</dt>
+              <dd>
+                <StatusPill state={health.state} />
+              </dd>
+            </div>
+            <div>
+              <dt>Weather</dt>
+              <dd>
+                <StatusPill state="planned" />
+              </dd>
+            </div>
+            <div>
+              <dt>AI</dt>
+              <dd>
+                <StatusPill state="planned" />
+              </dd>
+            </div>
+          </dl>
           <div className="hero-actions">
             <Link to="/earth" className="btn btn-primary">
-              <Globe size={18} aria-hidden="true" /> Explore 3D Earth
+              <Globe size={18} aria-hidden="true" /> Explore Earth
             </Link>
             <Link to="/jarvis" className="btn">
               <Bot size={18} aria-hidden="true" /> Ask JARVIS
             </Link>
           </div>
         </div>
+      </motion.section>
 
-        <dl className="hero-status" aria-label="System status">
-          <div>
-            <dt>Backend API</dt>
-            <dd>
-              <StatusPill state={health.state} />
-            </dd>
-          </div>
-          <div>
-            <dt>Weather data</dt>
-            <dd>
-              <StatusPill state="planned" />
-            </dd>
-          </div>
-          <div>
-            <dt>AI provider</dt>
-            <dd>
-              <StatusPill state="planned" />
-            </dd>
-          </div>
-          <Link to="/system" className="hero-status-link">
-            View system details
-          </Link>
-        </dl>
-      </section>
+      <div className="dash-grid">
+        <motion.div className="span-7" variants={item}>
+          <EarthPreview />
+        </motion.div>
+        <motion.div className="span-5" variants={item}>
+          <WatchlistPanel />
+        </motion.div>
 
-      <section aria-labelledby="modules-heading">
-        <h2 id="modules-heading" className="section-title">
-          Modules
+        <motion.div className="span-4" variants={item}>
+          <WeatherOverviewPanel />
+        </motion.div>
+        <motion.div className="span-4" variants={item}>
+          <RiskOverviewPanel />
+        </motion.div>
+        <motion.div className="span-4" variants={item}>
+          <AlertsPanel />
+        </motion.div>
+
+        <motion.div className="span-4" variants={item}>
+          <JarvisShortcutsPanel />
+        </motion.div>
+        <motion.div className="span-4" variants={item}>
+          <TravelSummaryPanel />
+        </motion.div>
+        <motion.div className="span-4" variants={item}>
+          <RecentActivityPanel />
+        </motion.div>
+      </div>
+
+      <motion.section aria-labelledby="more-heading" variants={item}>
+        <h2 id="more-heading" className="section-title">
+          More modules
         </h2>
         <div className="grid">
-          {modules.map((m) => (
+          {secondary.map((m) => (
             <ModuleCard key={m.id} module={m} />
           ))}
         </div>
-      </section>
-    </div>
+      </motion.section>
+    </motion.div>
   );
 }
