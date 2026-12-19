@@ -5,6 +5,7 @@ import Sidebar from '../components/layout/Sidebar.jsx';
 import TopBar from '../components/layout/TopBar.jsx';
 import Preloader from '../components/alpha/Preloader.jsx';
 import Cursor from '../components/alpha/Cursor.jsx';
+import IceCaveBackground from '../components/cave/IceCaveBackground.jsx';
 import { useBackendHealth } from '../hooks/useBackendHealth.js';
 import { JarvisProvider } from '../context/JarvisContext.jsx';
 import { IntroContext } from '../context/IntroContext.jsx';
@@ -44,6 +45,8 @@ export default function AppLayout() {
           <a href="#main-content" className="skip-link">
             Skip to content
           </a>
+          {/* Global backdrop: mounted once here, so it persists across every route. */}
+          <IceCaveBackground reduceMotion={reduceMotion} />
           <Preloader reduceMotion={reduceMotion} backendChecked={health.state !== 'checking'} onPhase={setPhase} />
           <Sidebar
             collapsed={collapsed}
