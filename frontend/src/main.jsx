@@ -6,6 +6,7 @@ import './styles/global.css';
 import './styles/layout.css';
 import './styles/components.css';
 import './styles/dashboard.css';
+import './styles/earth.css';
 import App from './App.jsx';
 
 createRoot(document.getElementById('root')).render(

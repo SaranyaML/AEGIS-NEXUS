@@ -1,0 +1,230 @@
+/* ==========================================================================
+   3D Earth page
+   ========================================================================== */
+
+.earth-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: var(--sp-4);
+  height: calc(100vh - var(--topbar-h) - 2 * var(--sp-6));
+  min-height: 520px;
+}
+
+.earth-stage {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #0B1726;
+  box-shadow: var(--shadow-md);
+}
+.globe-canvas { position: absolute; inset: 0; }
+.globe-canvas .cesium-viewer,
+.globe-canvas .cesium-widget { width: 100%; height: 100%; }
+.globe-canvas .cesium-widget-credits {
+  font-size: 11px;
+  background: rgba(11, 23, 38, 0.6);
+  padding: 2px 6px;
+  border-radius: 6px 0 0 0;
+  color: #d6e6f5;
+}
+.globe-canvas .cesium-credit-logoContainer img { max-height: 18px; }
+
+.globe-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6);
+  text-align: center;
+  color: var(--snow);
+}
+
+/* Controls overlay (always on the dark globe, so use fixed dark styling) */
+.globe-controls {
+  position: absolute;
+  top: var(--sp-4);
+  right: var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sp-2);
+  z-index: 2;
+  /* Own compositing layer so it always paints above the WebGL canvas. */
+  will-change: transform;
+  transform: translateZ(0);
+  /* Let clicks through to the globe except on the actual controls. */
+  pointer-events: none;
+}
+.globe-controls > * { pointer-events: auto; }
+.globe-control-group {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: rgba(11, 23, 38, 0.86);
+  border-color: rgba(185, 232, 245, 0.18);
+  /* No backdrop blur over the WebGL canvas: it is costly and can mis-composite. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.globe-control-group .icon-btn { color: #d6e6f5; }
+.globe-control-group .icon-btn:hover { background: rgba(108, 166, 217, 0.22); color: #fff; }
+.globe-layer-select {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 4px 4px 4px 10px;
+  color: #d6e6f5;
+}
+.globe-layer-select select {
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: #f5faff;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.globe-layer-select option { background: #12233A; color: #f5faff; }
+
+/* Side panel */
+.earth-panel {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: var(--sp-4);
+  overflow-y: auto;
+  /* Solid surface: backdrop blur on a scrolling panel beside WebGL can fail to paint. */
+  background: var(--surface-solid);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.earth-search { display: flex; gap: var(--sp-2); }
+.earth-search .field { flex: 1; min-width: 0; }
+.earth-search .btn { width: 44px; padding: 0; }
+
+.quick-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.chip {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.chip:hover { border-color: var(--accent); color: var(--text); }
+
+.earth-msg { font-size: var(--fs-sm); }
+.earth-msg-error { color: var(--critical); }
+
+.earth-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.earth-section-title {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-subtle);
+}
+.earth-intro { flex-direction: row; align-items: flex-start; font-size: var(--fs-sm); color: var(--text-muted); }
+.earth-intro svg { flex-shrink: 0; color: var(--accent); margin-top: 2px; }
+
+.result-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.result-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  text-align: left;
+}
+.result-item:hover { background: var(--surface-hover); }
+.result-item.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.result-name { font-size: var(--fs-sm); font-weight: 600; }
+.result-meta { font-size: var(--fs-xs); color: var(--text-subtle); }
+
+.place-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-2); }
+.place-title { font-size: var(--fs-xl); font-weight: 700; margin-top: var(--sp-2); }
+.place-full { font-size: var(--fs-xs); }
+
+.facts { margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.facts > div { display: flex; flex-direction: column; gap: 2px; }
+.facts dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-subtle);
+}
+.facts dd { margin: 0; font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.toggle { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); cursor: pointer; }
+.toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.small { font-size: var(--fs-xs); }
+
+.place-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.place-actions .btn { height: 36px; }
+.btn-small { height: 32px; padding: 0 var(--sp-3); align-self: flex-start; font-size: var(--fs-xs); }
+
+.overlay-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
+.earth-sources { margin-top: auto; display: flex; flex-direction: column; gap: var(--sp-2); }
+.earth-sources ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.earth-sources .badge { margin-left: 4px; }
+
+.page-loading {
+  display: grid;
+  place-items: center;
+  height: 50vh;
+  color: var(--text-muted);
+  gap: var(--sp-2);
+}
+
+/* Responsive: globe on top, panel below */
+@media (max-width: 899px) {
+  .earth-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .earth-stage { grid-column: 1; grid-row: 1; height: 58vh; min-height: 340px; }
+  .earth-panel { grid-column: 1; grid-row: 2; overflow: visible; }
+}

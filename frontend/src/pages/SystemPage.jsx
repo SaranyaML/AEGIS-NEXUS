@@ -4,6 +4,7 @@ import PageHeader from '../components/ui/PageHeader.jsx';
 import StatusPill from '../components/ui/StatusPill.jsx';
 import { usePreferences } from '../context/PreferencesContext.jsx';
 import { API_URL } from '../services/api.js';
+import { HAS_ION } from '../config/globe.js';
 
 /** Radio-button group styled as a segmented control (keyboard accessible). */
 function Segmented({ name, legend, value, options, onChange }) {
@@ -52,7 +53,18 @@ export default function SystemPage() {
       checkedAt: health.checkedAt,
     },
     { name: 'Weather data (Open-Meteo)', state: 'planned', detail: 'Connected through the backend in Phase 4' },
-    { name: 'Globe imagery and terrain (Cesium)', state: 'planned', detail: 'Configured in Phase 3' },
+    {
+      name: 'Globe imagery and terrain (Cesium)',
+      state: HAS_ION ? 'configured' : 'limited',
+      detail: HAS_ION
+        ? 'Cesium ion token set: satellite imagery and 3D terrain'
+        : 'OpenStreetMap imagery only. Add VITE_CESIUM_ION_TOKEN for satellite imagery and terrain',
+    },
+    {
+      name: 'Location search (OpenStreetMap Nominatim)',
+      state: 'configured',
+      detail: 'Called from the browser; checked on each search',
+    },
     { name: 'AI provider (JARVIS)', state: 'planned', detail: 'Connected in Phase 5' },
     { name: 'AWS services', state: 'planned', detail: 'Deployed in Phase 7' },
   ];

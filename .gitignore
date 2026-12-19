@@ -5,6 +5,9 @@ venv/
 __pycache__/
 *.pyc
 
+# Generated CesiumJS runtime assets (copied from node_modules)
+frontend/public/cesium/
+
 # Builds
 dist/
 build/

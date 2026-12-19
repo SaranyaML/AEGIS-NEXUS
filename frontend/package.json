@@ -4,11 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-cesium.js",
     "dev": "vite",
+    "prebuild": "node scripts/copy-cesium.js",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
+    "cesium": "^1.148.1",
     "framer-motion": "^15.0.3",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",

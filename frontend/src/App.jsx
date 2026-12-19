@@ -1,11 +1,21 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { LoaderCircle } from 'lucide-react';
 import { MotionConfig } from 'framer-motion';
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import { WorkspaceProvider } from './context/WorkspaceContext.jsx';
 import AppLayout from './layouts/AppLayout.jsx';
 import CommandCentre from './pages/CommandCentre.jsx';
-import EarthPage from './pages/EarthPage.jsx';
+// CesiumJS is large, so the Earth page is loaded only when visited.
+const EarthPage = lazy(() => import('./pages/EarthPage.jsx'));
+
+const PageLoading = () => (
+  <div className="page-loading" role="status">
+    <LoaderCircle size={28} className="spin" aria-hidden="true" />
+    <span>Loading 3D Earth…</span>
+  </div>
+);
 import JarvisPage from './pages/JarvisPage.jsx';
 import RiskPage from './pages/RiskPage.jsx';
 import TravelPage from './pages/TravelPage.jsx';
@@ -31,7 +41,14 @@ export default function App() {
               <Routes>
                 <Route element={<AppLayout />}>
                   <Route index element={<CommandCentre />} />
-                  <Route path="earth" element={<EarthPage />} />
+                  <Route
+                    path="earth"
+                    element={
+                      <Suspense fallback={<PageLoading />}>
+                        <EarthPage />
+                      </Suspense>
+                    }
+                  />
                   <Route path="jarvis" element={<JarvisPage />} />
                   <Route path="risk" element={<RiskPage />} />
                   <Route path="travel" element={<TravelPage />} />

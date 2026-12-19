@@ -11,8 +11,8 @@ A winter-intelligence platform that combines a real-world 3D globe, weather data
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation: Vite + React, Winter Frost design tokens, themes, routing, app shell | ✅ Done |
-| 2 | Command Centre and interface components | Planned |
-| 3 | CesiumJS 3D Earth, location search | Planned |
+| 2 | Command Centre and interface components | ✅ Done |
+| 3 | CesiumJS 3D Earth, location search, boundaries, elevation | ✅ Done |
 | 4 | FastAPI backend, weather adapter, rule-based risk engine | Planned |
 | 5 | NEXUS JARVIS (text + voice) | Planned |
 | 6 | NEXUS Travel and Christmas Explorer | Planned |

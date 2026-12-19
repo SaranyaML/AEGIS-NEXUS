@@ -6,6 +6,8 @@ import { CircleAlert, CircleCheck, CircleX, LoaderCircle, Minus } from 'lucide-r
  */
 const VARIANTS = {
   online: { cls: 'badge-success', icon: CircleCheck, text: 'Online' },
+  configured: { cls: 'badge-success', icon: CircleCheck, text: 'Configured' },
+  limited: { cls: 'badge-warning', icon: CircleAlert, text: 'Limited' },
   offline: { cls: 'badge-critical', icon: CircleX, text: 'Offline' },
   checking: { cls: 'badge-muted', icon: LoaderCircle, text: 'Checking' },
   'not-configured': { cls: 'badge-warning', icon: CircleAlert, text: 'Not configured' },
