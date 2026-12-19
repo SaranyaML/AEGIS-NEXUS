@@ -1,0 +1,6 @@
+# Runtime dependencies packaged into the AWS Lambda function (boto3 is provided by the Lambda runtime).
+fastapi>=0.115
+httpx>=0.28
+pydantic>=2.9
+python-dotenv>=1.0
+mangum>=0.19

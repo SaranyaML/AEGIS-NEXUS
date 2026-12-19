@@ -1,0 +1,91 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  AEGIS NEXUS backend — FastAPI on AWS Lambda behind an API Gateway HTTP API,
+  with DynamoDB for risk-assessment history. Deployed with the AWS CLI
+  (aws cloudformation package / deploy); see deploy/README.md.
+
+Parameters:
+  AllowedOrigins:
+    Type: String
+    Default: http://localhost:5173
+    Description: Comma-separated browser origins allowed by CORS (the Amplify app URL).
+  NominatimUserAgent:
+    Type: String
+    Default: AEGIS-NEXUS/1.0 (Winter Hacks 2026 project)
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Architectures: [x86_64]
+    MemorySize: 512
+    Timeout: 29 # API Gateway HTTP API integration limit is 30 s
+
+Resources:
+  AssessmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      TimeToLiveSpecification:
+        AttributeName: expires_at
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins: !Split [',', !Ref AllowedOrigins]
+        AllowMethods: [GET, POST, OPTIONS]
+        AllowHeaders: [content-type]
+        MaxAge: 600
+      DefaultRouteSettings:
+        # Protects the free upstream APIs and caps cost if the URL is abused.
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend/build/
+      Handler: app.lambda_handler.handler
+      Description: AEGIS NEXUS API (FastAPI + Mangum)
+      Environment:
+        Variables:
+          AEGIS_ENV: production
+          STORAGE_BACKEND: dynamodb
+          ASSESSMENTS_TABLE: !Ref AssessmentsTable
+          ALLOWED_ORIGINS: !Ref AllowedOrigins
+          NOMINATIM_USER_AGENT: !Ref NominatimUserAgent
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssessmentsTable
+      Events:
+        Root:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: /, Method: ANY }
+        Proxy:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Path: '/{proxy+}', Method: ANY }
+
+  ApiFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ApiFunction}
+      RetentionInDays: 14
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the AEGIS NEXUS API
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  AssessmentsTableName:
+    Value: !Ref AssessmentsTable
+  FunctionName:
+    Value: !Ref ApiFunction

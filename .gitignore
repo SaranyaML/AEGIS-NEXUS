@@ -12,6 +12,8 @@ frontend/public/cesium/
 dist/
 build/
 .aws-sam/
+backend/build/
+infrastructure/packaged.yaml
 
 # Environment and secrets
 .env
