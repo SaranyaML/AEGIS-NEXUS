@@ -1,0 +1,121 @@
+/* ==========================================================================
+   AEGIS NEXUS — Winter Frost design tokens
+   Every colour in the app must come from these variables.
+   Restricted: no purple, violet, magenta or pink anywhere.
+   ========================================================================== */
+
+:root {
+  /* ---- Brand palette (fixed, theme-independent) ---- */
+  --navy: #0B1726;
+  --steel: #1D3552;
+  --frost: #6CA6D9;
+  --ice: #B9E8F5;
+  --snow: #F5FAFF;
+
+  /* ---- Status palette ---- */
+  --success: #36B98A;
+  --warning: #F2B84B;
+  --critical: #EF6262;
+  --info: #6CA6D9;
+  --disabled: #8493A5;
+
+  /* ---- Typography ---- */
+  --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Cascadia Code', 'Consolas', ui-monospace, monospace;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-md: 1rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.375rem;
+  --fs-2xl: 1.75rem;
+  --fs-3xl: 2.25rem;
+
+  /* ---- Spacing (4px grid) ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* ---- Shape ---- */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* ---- Layout ---- */
+  --sidebar-w: 248px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 64px;
+
+  /* ---- Motion ---- */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur: 240ms;
+}
+
+/* ---------------- Dark theme (default) ---------------- */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--navy);
+  --bg-gradient:
+    radial-gradient(1200px 600px at 85% -10%, rgba(108, 166, 217, 0.14), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(185, 232, 245, 0.07), transparent 60%),
+    var(--navy);
+  --surface: rgba(29, 53, 82, 0.55);
+  --surface-solid: #12233A;
+  --surface-raised: rgba(29, 53, 82, 0.78);
+  --surface-hover: rgba(108, 166, 217, 0.12);
+  --border: rgba(185, 232, 245, 0.12);
+  --border-strong: rgba(185, 232, 245, 0.24);
+  --text: var(--snow);
+  --text-muted: #A7BBCF;
+  --text-subtle: #8297AE;
+  --accent: var(--frost);
+  --accent-text: var(--ice);
+  --accent-contrast: var(--navy);
+  --accent-soft: rgba(108, 166, 217, 0.16);
+  --focus-ring: var(--ice);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 8px 24px rgba(3, 10, 20, 0.45);
+  --shadow-lg: 0 18px 48px rgba(3, 10, 20, 0.55);
+  --glass-blur: 14px;
+  --frost-sheen: linear-gradient(135deg, rgba(185, 232, 245, 0.10), rgba(185, 232, 245, 0) 45%);
+}
+
+/* ---------------- Light theme ---------------- */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: var(--snow);
+  --bg-gradient:
+    radial-gradient(1200px 600px at 85% -10%, rgba(108, 166, 217, 0.18), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(185, 232, 245, 0.35), transparent 60%),
+    var(--snow);
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-solid: #FFFFFF;
+  --surface-raised: rgba(255, 255, 255, 0.92);
+  --surface-hover: rgba(108, 166, 217, 0.12);
+  --border: rgba(29, 53, 82, 0.12);
+  --border-strong: rgba(29, 53, 82, 0.24);
+  --text: var(--navy);
+  --text-muted: #3D5168;
+  --text-subtle: #5A6E84;
+  --accent: #2F6EA5;          /* darker frost blue for AA contrast on snow */
+  --accent-text: #1D3552;
+  --accent-contrast: var(--snow);
+  --accent-soft: rgba(108, 166, 217, 0.18);
+  --focus-ring: #1D3552;
+  --shadow-sm: 0 1px 2px rgba(11, 23, 38, 0.08);
+  --shadow-md: 0 8px 24px rgba(29, 53, 82, 0.10);
+  --shadow-lg: 0 18px 48px rgba(29, 53, 82, 0.14);
+  --glass-blur: 12px;
+  --frost-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 45%);
+}
+
+/* ---------------- Text size preference ---------------- */
+html[data-text-scale='large'] { font-size: 112.5%; }
+html[data-text-scale='xlarge'] { font-size: 125%; }
