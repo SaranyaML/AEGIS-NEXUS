@@ -214,7 +214,7 @@ export default function TravelPage() {
         <PageHeader icon={RouteIcon} title="NEXUS Travel" />
         <section className="glass panel">
           <EmptyState icon={RouteIcon} title="Backend not configured">
-            <p>Set VITE_API_URL in frontend/.env.local and start the backend to plan routes.</p>
+            <p>Set VITE_API_URL (frontend/.env.local locally, or the hosting environment) and start the backend to plan routes.</p>
           </EmptyState>
         </section>
       </div>

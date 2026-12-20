@@ -32,11 +32,17 @@ class MemoryAssessmentStore:
     def recent(self, limit: int = 20) -> list[dict[str, Any]]:
         return list(self._items)[:limit]
 
+    fallback_reason = ""
+
     def describe(self) -> str:
-        return "In memory: lost when the backend restarts; not shared between instances"
+        base = "In memory: lost when the backend restarts; not shared between instances"
+        return f"{self.fallback_reason}. {base}" if self.fallback_reason else base
 
     def check(self) -> dict[str, Any]:
-        return {"kind": self.kind, "persistent": False, "detail": f"{len(self._items)} assessments held in memory"}
+        detail = f"{len(self._items)} assessments held in memory"
+        if self.fallback_reason:
+            detail = f"{self.fallback_reason}; {detail}"
+        return {"kind": self.kind, "persistent": False, "detail": detail}
 
 
 class SqliteAssessmentStore:
@@ -161,7 +167,15 @@ def _create_store():
         return DynamoAssessmentStore(table)
     if backend == "sqlite":
         default = os.path.join(os.path.dirname(__file__), "..", "..", "data", "assessments.db")
-        return SqliteAssessmentStore(os.getenv("SQLITE_PATH", default))
+        path = os.getenv("SQLITE_PATH", default)
+        try:
+            return SqliteAssessmentStore(path)
+        except Exception as exc:  # noqa: BLE001 — e.g. a read-only serverless filesystem (Vercel)
+            # Never let storage stop the API from starting: fall back to memory and say so in /health.
+            logger.error("SQLite store unavailable at %s (%s); using in-memory storage", path, type(exc).__name__)
+            fallback = MemoryAssessmentStore()
+            fallback.fallback_reason = f"SQLite unavailable ({type(exc).__name__}); using memory instead"
+            return fallback
     return MemoryAssessmentStore()
 
 

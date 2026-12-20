@@ -14,14 +14,20 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 def _list(name: str, default: str) -> list[str]:
-    return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+    # Trailing slashes are dropped: browsers send "https://site.app", never "https://site.app/".
+    return [item.strip().rstrip("/") for item in os.getenv(name, default).split(",") if item.strip()]
 
 
 @dataclass(frozen=True)
 class Settings:
     environment: str = os.getenv("AEGIS_ENV", "development")
     allowed_origins: list[str] = field(
-        default_factory=lambda: _list("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173")
+        # The deployed Vercel frontend is included so production works even if ALLOWED_ORIGINS is unset.
+        # Setting ALLOWED_ORIGINS replaces this whole list.
+        default_factory=lambda: _list(
+            "ALLOWED_ORIGINS",
+            "https://aegis-nexus-coral.vercel.app,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173",
+        )
     )
     # Identifies this application to OpenStreetMap Nominatim, as its usage policy requires.
     nominatim_user_agent: str = os.getenv("NOMINATIM_USER_AGENT", "AEGIS-NEXUS/0.4 (Winter Hacks 2026 project)")

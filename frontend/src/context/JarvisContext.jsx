@@ -79,7 +79,7 @@ export function JarvisProvider({ children }) {
           id: makeId(),
           role: 'assistant',
           error: true,
-          text: 'JARVIS needs the AEGIS backend. Set VITE_API_URL in frontend/.env.local and start the API server.',
+          text: 'JARVIS needs the AEGIS backend. Set VITE_API_URL (frontend/.env.local locally, or the hosting environment variables) and start the API server.',
           at: new Date().toISOString(),
         });
         setStatus('error');

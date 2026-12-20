@@ -68,7 +68,7 @@ export function verifyIon({ force = false } = {}) {
       state: 'not-configured',
       terrain: false,
       imagery: false,
-      detail: 'No VITE_CESIUM_ION_ACCESS_TOKEN in frontend/.env.local',
+      detail: 'VITE_CESIUM_ION_ACCESS_TOKEN is not set for this build',
     });
   }
   if (pending && !force) return pending;

@@ -19,6 +19,21 @@ class SqliteStoreTest(unittest.TestCase):
             self.assertTrue(s2.check()["persistent"])
             s2._conn.close()
 
+    def test_unwritable_path_falls_back_to_memory_and_says_so(self):
+        from unittest import mock
+
+        from app.services import store as store_module
+
+        with tempfile.TemporaryDirectory() as tmp:
+            blocker = os.path.join(tmp, "file")
+            open(blocker, "w").close()  # a file where a directory is needed: makedirs fails
+            env = {"STORAGE_BACKEND": "sqlite", "SQLITE_PATH": os.path.join(blocker, "sub", "a.db")}
+            with mock.patch.dict(os.environ, env):
+                s = store_module._create_store()
+        self.assertEqual(s.kind, "memory")
+        self.assertFalse(s.check()["persistent"])
+        self.assertIn("SQLite unavailable", s.describe())
+
 
 if __name__ == "__main__":
     unittest.main()

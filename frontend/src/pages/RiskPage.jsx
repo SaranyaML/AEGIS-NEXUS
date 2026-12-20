@@ -134,7 +134,7 @@ export default function RiskPage() {
         <PageHeader icon={ShieldAlert} eyebrow="Winter risk intelligence" title="Risk Analytics" />
         <section className="glass panel">
           <EmptyState icon={ShieldAlert} title="Backend not configured">
-            <p>Set VITE_API_URL in frontend/.env.local and start the backend to see live risk analysis.</p>
+            <p>Set VITE_API_URL (frontend/.env.local locally, or the hosting environment) and start the backend to see live risk analysis.</p>
           </EmptyState>
         </section>
       </div>

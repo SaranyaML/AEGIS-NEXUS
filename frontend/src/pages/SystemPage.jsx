@@ -215,7 +215,7 @@ export default function SystemPage() {
       detail: online
         ? `${API_URL} · ${health.latencyMs} ms`
         : health.state === 'not-configured'
-          ? 'Set VITE_API_URL in frontend/.env.local'
+          ? 'VITE_API_URL is not set for this build'
           : health.detail || 'Waiting for first check',
       checkedAt: health.checkedAt,
     },
