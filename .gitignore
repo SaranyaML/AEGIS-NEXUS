@@ -19,6 +19,15 @@ infrastructure/packaged.yaml
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+credentials.json
+service-account*.json
+amplify/
+aws-exports.js
 
 # Editors / OS
 .vscode/*
