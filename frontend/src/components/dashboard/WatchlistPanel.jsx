@@ -9,7 +9,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { useIntelligence } from '../../context/IntelligenceContext.jsx';
 import RiskBadge from '../ui/RiskBadge.jsx';
 
-/** Locations the user monitors. Weather and risk for these load in Phase 4. */
+/** Locations the user monitors, with live weather and winter risk. */
 export default function WatchlistPanel() {
   const { watchlist, addToWatchlist, removeFromWatchlist } = useWorkspace();
   const toast = useToast();

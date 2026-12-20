@@ -21,7 +21,7 @@ def _list(name: str, default: str) -> list[str]:
 class Settings:
     environment: str = os.getenv("AEGIS_ENV", "development")
     allowed_origins: list[str] = field(
-        default_factory=lambda: _list("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+        default_factory=lambda: _list("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173")
     )
     # Identifies this application to OpenStreetMap Nominatim, as its usage policy requires.
     nominatim_user_agent: str = os.getenv("NOMINATIM_USER_AGENT", "AEGIS-NEXUS/0.4 (Winter Hacks 2026 project)")

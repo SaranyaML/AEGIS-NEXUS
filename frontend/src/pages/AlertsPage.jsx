@@ -28,7 +28,7 @@ export default function AlertsPage() {
     <div className="page">
       <PageHeader
         icon={Bell}
-        eyebrow="Module · Phase 4"
+        eyebrow="Winter alerts"
         title="Alert Centre"
         description="Alerts are raised in this app when a watched location reaches the chosen risk level. They are planning estimates, not official warnings."
         actions={

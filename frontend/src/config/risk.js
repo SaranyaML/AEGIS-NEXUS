@@ -1,6 +1,6 @@
 /**
  * Winter-risk scale used across the app (0–100).
- * The backend rule-based engine (Phase 4) returns scores on this same scale.
+ * The backend rule-based engine returns scores on this same scale.
  * These are estimates for planning, never official warnings.
  */
 export const RISK_LEVELS = [

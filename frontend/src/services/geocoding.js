@@ -7,7 +7,8 @@
  *  - results are cached for the session
  *  - attribution "© OpenStreetMap contributors" is shown on the Earth page
  *
- * In Phase 4 this moves behind the AEGIS backend so it can be cached server-side.
+ * Searches go through the AEGIS backend (cached server-side) when it is configured; this direct
+ * browser call is the fallback when it is not.
  */
 
 import { api, isApiConfigured } from './api.js';

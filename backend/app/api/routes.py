@@ -41,6 +41,12 @@ def _ai_status() -> dict:
     }
 
 
+@router.get("/", tags=["system"])
+async def root():
+    """Service index (so the API's base URL answers instead of returning 404)."""
+    return {"name": "AEGIS NEXUS API", "version": __version__, "health": "/health", "docs": "/docs"}
+
+
 @router.get("/health", tags=["system"])
 async def health():
     """Real service status — upstream states reflect the most recent actual calls."""

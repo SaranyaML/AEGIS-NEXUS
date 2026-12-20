@@ -131,7 +131,7 @@ export default function RiskPage() {
   if (!isApiConfigured()) {
     return (
       <div className="page">
-        <PageHeader icon={ShieldAlert} eyebrow="Module · Phase 4" title="Risk Analytics" />
+        <PageHeader icon={ShieldAlert} eyebrow="Winter risk intelligence" title="Risk Analytics" />
         <section className="glass panel">
           <EmptyState icon={ShieldAlert} title="Backend not configured">
             <p>Set VITE_API_URL in frontend/.env.local and start the backend to see live risk analysis.</p>
