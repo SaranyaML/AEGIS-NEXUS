@@ -254,7 +254,10 @@ const GlobeViewer = forwardRef(function GlobeViewer(
       report({ source: 'off' });
     } else if (HAS_ION) {
       // Cesium World Terrain; if ion refuses or fails, fall back to the open Terrain Tiles.
-      const t = Terrain.fromWorldTerrain({ requestVertexNormals: true });
+      // No vertex normals: with them Cesium switches to vertex lighting, which ignores the night-lights
+      // layer's day/night alpha (city lights would cover the sunlit side). Relief shading comes from the
+      // hillshade overlay instead, as with the open Terrain Tiles.
+      const t = Terrain.fromWorldTerrain({ requestVertexNormals: false });
       let settled = false;
       t.readyEvent.addEventListener(() => {
         settled = true;
