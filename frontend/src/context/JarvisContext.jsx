@@ -93,6 +93,11 @@ export function JarvisProvider({ children }) {
           last_intent: convo.last_intent,
           last_trip: convo.last_trip || null,
           watchlist: watchlist.slice(0, 12).map((w) => ({ name: w.name, ...(w.lat !== undefined ? { lat: w.lat, lon: w.lon } : {}) })),
+          // Recent turns for conversation context (used only when a language model is configured).
+          history: messages
+            .filter((m) => !m.error && m.text)
+            .slice(-8)
+            .map((m) => ({ role: m.role === 'user' ? 'user' : 'assistant', text: String(m.text).slice(0, 1000) })),
         };
         const res = await api.jarvis(text, context);
         setConvo(res.context);
@@ -105,6 +110,9 @@ export function JarvisProvider({ children }) {
           actions: res.actions.filter((a) => !a.auto),
           executed: res.actions.filter((a) => a.auto).map((a) => a.label),
           provider: res.provider,
+          llm: !!res.llm,
+          fallback: res.fallback_reason || null,
+          tools: res.tools_used || [],
           at: res.generated_at,
         });
         res.actions.filter((a) => a.auto).forEach(runAction);
@@ -117,7 +125,7 @@ export function JarvisProvider({ children }) {
         busyRef.current = false;
       }
     },
-    [push, convo, watchlist, setConvo, runAction, speak]
+    [push, convo, watchlist, messages, setConvo, runAction, speak]
   );
 
   // ---- Voice input (Web Speech API, where the browser supports it) ----

@@ -4,7 +4,8 @@ import { Activity, RefreshCw } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import StatusPill from '../components/ui/StatusPill.jsx';
 import { API_URL, api } from '../services/api.js';
-import { BASE_LAYERS, HAS_ION, NIGHT_LIGHTS, RADAR } from '../config/globe.js';
+import { BASE_LAYERS, NIGHT_LIGHTS, RADAR } from '../config/globe.js';
+import { verifyIon } from '../components/globe/ionAuth.js';
 
 const fmtTime = (d) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
 const fmtUptime = (s) => {
@@ -81,6 +82,73 @@ const BROWSER_CHECKS = [
   { name: 'Destination photos (Wikipedia)', run: () => probeJson('https://en.wikipedia.org/api/rest_v1/page/summary/Shillong') },
 ];
 
+/**
+ * JARVIS rows. Status definitions: ONLINE = configured and verified by a real call; LIMITED = the local
+ * parser fallback works but the primary (LLM) is unavailable; NOT CONFIGURED = credentials missing;
+ * OFFLINE = configured but the call failed.
+ */
+function aiRows(health, check) {
+  if (health.state !== 'online') {
+    return [
+      { name: 'JARVIS AI provider', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
+      { name: 'AI model availability', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
+    ];
+  }
+  const ai = health.detail.ai_provider || {};
+  const probe = check.result?.llm;
+  const label = ai.model ? `${ai.name} · ${ai.model}` : ai.name;
+  if (!ai.configured) {
+    return [
+      { name: 'JARVIS AI provider', via: 'backend', state: 'limited', detail: `No LLM: ${ai.reason}. The local rule-based command parser answers (live data tools still used)` },
+      { name: 'AI model availability', via: 'backend', state: 'not-configured', detail: ai.reason },
+    ];
+  }
+  const verified = probe ? probe.ok : ai.llm;
+  const last = ai.last_call;
+  const failDetail = probe && !probe.ok ? probe.detail : last?.detail || 'not verified yet';
+  const model = probe
+    ? { state: probe.ok ? 'online' : 'offline', detail: `${label}: ${probe.detail}${probe.cached ? ' (result from the last 10 min)' : ''}`, checkedAt: probe.checked_at ? new Date(probe.checked_at) : undefined }
+    : { state: check.state === 'running' ? 'checking' : ai.llm ? 'online' : 'unchecked', detail: ai.llm ? `${label}: last real call succeeded` : `${label}: not verified yet` };
+  return [
+    {
+      name: 'JARVIS AI provider',
+      via: 'backend',
+      state: verified ? 'online' : check.state === 'running' && !probe ? 'checking' : 'limited',
+      detail: verified ? `${label} (LLM) with live data tools; local parser as fallback` : `${label} configured but unavailable (${failDetail}); the local parser answers`,
+    },
+    { name: 'AI model availability', via: 'backend', ...model },
+  ];
+}
+
+/** Cesium ion, imagery and terrain rows: primary = Cesium ion; fallback = open Sentinel-2 / Terrain Tiles. */
+function geoRows(ion, browserRows) {
+  const probe = (needle) => browserRows.find((r) => r.name.includes(needle));
+  const sentinel = probe('Sentinel-2');
+  const tiles = probe('Terrain Tiles');
+  const pending = ion.state === 'checking';
+  const ionRow = {
+    name: 'Cesium ion authentication',
+    via: 'browser',
+    state: pending ? 'checking' : { online: 'online', 'not-configured': 'not-configured', invalid: 'offline', offline: 'offline' }[ion.state],
+    detail: ion.detail,
+    checkedAt: ion.checkedAt,
+  };
+  const fallbackRow = (name, primaryOk, primaryLabel, fb, fbLabel) => {
+    if (pending) return { name, via: 'browser', state: 'checking', detail: 'Checking Cesium ion' };
+    if (primaryOk) return { name, via: 'browser', state: 'online', detail: `${primaryLabel} (verified with Cesium ion)`, checkedAt: ion.checkedAt };
+    const why = ion.state === 'not-configured' ? 'Cesium ion not configured' : `Cesium ion unavailable: ${ion.detail}`;
+    if (!fb || fb.state === 'checking') return { name, via: 'browser', state: 'checking', detail: `${why}; checking fallback` };
+    return fb.state === 'online'
+      ? { name, via: 'browser', state: 'limited', detail: `${why}. Using ${fbLabel} (${fb.detail})`, checkedAt: fb.checkedAt }
+      : { name, via: 'browser', state: 'offline', detail: `${why}, and ${fbLabel} failed: ${fb.detail}`, checkedAt: fb.checkedAt };
+  };
+  return [
+    ionRow,
+    fallbackRow('Satellite imagery provider', ion.state === 'online' && ion.imagery, 'Cesium ion Bing Maps aerial', sentinel, 'Sentinel-2 cloudless 2024 (EOX)'),
+    fallbackRow('Terrain provider', ion.state === 'online' && ion.terrain, 'Cesium World Terrain', tiles, 'Terrain Tiles (AWS Open Data)'),
+  ];
+}
+
 /** System Monitor — real, checked status of every part of AEGIS NEXUS. Nothing is hard-coded online. */
 export default function SystemPage() {
   const { health, refreshHealth } = useOutletContext();
@@ -112,9 +180,18 @@ export default function SystemPage() {
     }
   }, []);
 
+  // Cesium ion: real authentication request (shared with the 3D Earth; forced on "Check everything").
+  const [ion, setIon] = useState({ state: 'checking' });
+  const runIonCheck = useCallback(async (force = false) => {
+    setIon({ state: 'checking' });
+    const r = await verifyIon({ force });
+    setIon({ ...r, checkedAt: new Date() });
+  }, []);
+
   useEffect(() => {
     runBrowserChecks();
-  }, [runBrowserChecks]);
+    runIonCheck();
+  }, [runBrowserChecks, runIonCheck]);
 
   const backendOnline = health.state === 'online';
   useEffect(() => {
@@ -125,6 +202,7 @@ export default function SystemPage() {
     await refreshHealth();
     runBrowserChecks();
     runBackendCheck();
+    runIonCheck(true);
   };
 
   const online = health.state === 'online';
@@ -141,20 +219,13 @@ export default function SystemPage() {
           : health.detail || 'Waiting for first check',
       checkedAt: health.checkedAt,
     },
-    backendSource('Weather & elevation (Open-Meteo)', 'open-meteo', health, check),
-    backendSource('Location search (OpenStreetMap Nominatim)', 'nominatim', health, check),
-    backendSource('Road routing (OSRM)', 'osrm', health, check),
+    backendSource('Weather provider (Open-Meteo)', 'open-meteo', health, check),
+    backendSource('Nominatim location search (OpenStreetMap)', 'nominatim', health, check),
+    backendSource('OSRM road routing', 'osrm', health, check),
+    ...aiRows(health, check),
     online
       ? {
-          name: 'AI provider (JARVIS)',
-          via: 'backend',
-          state: health.detail.ai_provider?.llm ? 'online' : 'limited',
-          detail: health.detail.ai_provider?.llm ? `${health.detail.ai_provider.name} (LLM)` : 'Local rule-based command parser, no AI/LLM provider connected (answers come from live data tools)',
-        }
-      : { name: 'AI provider (JARVIS)', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
-    online
-      ? {
-          name: 'Assessment storage',
+          name: 'Assessment storage (SQLite)',
           via: 'backend',
           ...(check.result?.storage
             ? check.result.storage.ok
@@ -166,19 +237,8 @@ export default function SystemPage() {
               : { state: 'offline', detail: `Storage check failed: ${check.result.storage.detail}` }
             : { state: check.state === 'running' ? 'checking' : 'unchecked', detail: health.detail.storage_detail || health.detail.storage }),
         }
-      : { name: 'Assessment storage', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
-    {
-      name: 'Cesium ion (World Terrain, Bing imagery)',
-      via: 'browser',
-      state: HAS_ION ? 'configured' : 'not-configured',
-      detail: HAS_ION ? 'Token set (not verified here; Earth page reports token errors)' : 'Not configured: no VITE_CESIUM_ION_TOKEN. The Earth uses open Terrain Tiles + Sentinel-2 instead',
-    },
-    {
-      name: 'Imagery shown on 3D Earth',
-      via: 'browser',
-      state: 'configured',
-      detail: 'Default: Sentinel-2 cloudless 2024 (EOX) by day + NASA Black Marble night lights on the night side. Blue Marble and OpenStreetMap are switchable in Layers',
-    },
+      : { name: 'Assessment storage (SQLite)', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
+    ...geoRows(ion, browserRows),
     ...browserRows,
   ];
 

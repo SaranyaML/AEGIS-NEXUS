@@ -22,6 +22,7 @@ import {
 import GlobeViewer from '../components/globe/GlobeViewer.jsx';
 import LayerPanel from '../components/globe/LayerPanel.jsx';
 import { TERRARIUM_CREDIT } from '../components/globe/terrariumTerrain.js';
+import { verifyIon } from '../components/globe/ionAuth.js';
 import DataBadge from '../components/ui/DataBadge.jsx';
 import { searchPlaces } from '../services/geocoding.js';
 import { getElevation, ELEVATION_SOURCE } from '../services/elevation.js';
@@ -118,9 +119,24 @@ export default function EarthPage() {
   const [picked, setPicked] = useState(null);
   // Layer settings, saved on this device (merged with defaults so new layers get sensible values).
   const [savedLayers, setSavedLayers] = useLocalStorage('aegis.globe.layers', DEFAULT_LAYERS);
+  // Cesium ion: verified with a real request before ion imagery is used (see ionAuth.js).
+  const [ion, setIon] = useState({ state: HAS_ION ? 'checking' : 'not-configured', imagery: false, terrain: false });
+  const [ionImageryFailed, setIonImageryFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    verifyIon().then((r) => live && setIon(r));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const ionImagery = ion.state === 'online' && ion.imagery && !ionImageryFailed;
+
   const layers = { ...DEFAULT_LAYERS, ...savedLayers };
-  if (getBaseLayer(layers.base).requiresIon && !HAS_ION) layers.base = DEFAULT_LAYERS.base;
-  const setLayer = (key, value) => setSavedLayers((l) => ({ ...DEFAULT_LAYERS, ...l, [key]: value }));
+  // Use ion imagery where available, unless the user picked a base map themselves.
+  if (layers.base === 'sentinel' && !savedLayers.baseChosen && ionImagery) layers.base = 'ion';
+  if (getBaseLayer(layers.base).requiresIon && !ionImagery) layers.base = DEFAULT_LAYERS.base;
+  const setLayer = (key, value, { auto = false } = {}) =>
+    setSavedLayers((l) => ({ ...DEFAULT_LAYERS, ...l, [key]: value, ...(key === 'base' && !auto ? { baseChosen: true } : {}) }));
   const imagery = layers.base;
   const showBoundary = layers.boundaries;
   const setShowBoundary = (v) => setLayer('boundaries', v);
@@ -133,8 +149,9 @@ export default function EarthPage() {
   const onImageryError = (failedId) => {
     const next = { sentinel: 'bluemarble', ion: 'sentinel', bluemarble: 'osm' }[failedId];
     const failed = getBaseLayer(failedId).label;
+    if (failedId === 'ion') setIonImageryFailed(true);
     if (next) {
-      setLayer('base', next);
+      setLayer('base', next, { auto: true });
       toast.show(`${failed} is not loading. Switched to ${getBaseLayer(next).label}.`, 'error', 7000);
     } else {
       toast.show(`${failed} is not loading. Check your internet connection.`, 'error', 7000);
@@ -301,12 +318,21 @@ export default function EarthPage() {
           </div>
         )}
 
-        {!HAS_ION && !tokenNoticeHidden && (
+        {(ion.state === 'not-configured' || ion.state === 'invalid' || ion.state === 'offline') && !tokenNoticeHidden && (
           <div className="globe-notice" role="note">
             <p>
-              <strong>Real terrain on (Terrain Tiles, AWS Open Data).</strong> For sharper Cesium World Terrain and Cesium
-              satellite imagery, add a free Cesium ion token as <code>VITE_CESIUM_ION_TOKEN</code> in{' '}
-              <code>frontend/.env.local</code>.
+              {ion.state === 'not-configured' ? (
+                <>
+                  <strong>Real terrain on (Terrain Tiles, AWS Open Data).</strong> For sharper Cesium World Terrain and
+                  Cesium satellite imagery, add a free Cesium ion token as <code>VITE_CESIUM_ION_ACCESS_TOKEN</code> in{' '}
+                  <code>frontend/.env.local</code>.
+                </>
+              ) : (
+                <>
+                  <strong>Cesium ion unavailable:</strong> {ion.detail}. Showing Sentinel-2 imagery and Terrain Tiles
+                  instead.
+                </>
+              )}
             </p>
             <button
               className="icon-btn icon-btn-sm"
@@ -357,6 +383,8 @@ export default function EarthPage() {
           <LayerPanel
             layers={layers}
             setLayer={setLayer}
+            ionAvailable={ionImagery}
+            ionDetail={ion.detail}
             riskOn={riskLayer}
             setRiskOn={setRiskLayer}
             radarInfo={radar ? `Radar frame ${radar.time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : null}
@@ -543,7 +571,12 @@ export default function EarthPage() {
             </li>
             <li>
               Terrain:{' '}
-              {!layers.terrain ? 'off (smooth globe)' : HAS_ION ? 'Cesium World Terrain (Cesium ion)' : TERRARIUM_CREDIT.replace('Terrain: ', '')}
+              {!layers.terrain
+                ? 'off (smooth globe)'
+                : globeStatus.terrainSource === 'cesium'
+                  ? 'Cesium World Terrain (Cesium ion)'
+                  : TERRARIUM_CREDIT.replace('Terrain: ', '')}
+              {globeStatus.terrainNote ? ` (${globeStatus.terrainNote})` : ''}
             </li>
             {layers.lighting && (
               <li>

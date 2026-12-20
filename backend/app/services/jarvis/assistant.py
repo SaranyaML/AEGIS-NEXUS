@@ -12,6 +12,7 @@ from urllib.parse import quote, urlencode
 from app.services import christmas, travel
 from app.services.geocoding import search
 from app.services.intelligence import assess_location, assess_named
+from app.services.jarvis import llm
 from app.services.jarvis.parser import is_pronoun, parse
 from app.services.runtime import UpstreamError, utc_now_iso
 
@@ -85,6 +86,7 @@ class Assistant:
         self.last_location = self.context.get("last_location")
         self.last_intent = self.context.get("last_intent")
         self.last_trip = self.context.get("last_trip")
+        self.tools_used: list[str] = []
 
     # ---------- helpers ----------
     async def locate(self, place: str) -> dict[str, Any] | None:
@@ -384,8 +386,33 @@ class Assistant:
 
     async def do_unknown(self, **_: Any) -> str:
         self.data = {"type": "suggestions", "items": SUGGESTIONS[:5]}
-        return "I didn't understand that command. I'm running in local command mode, so I work best with commands like these:"
+        return "I didn't understand that command. I'm running in local command mode (no language model), so I work best with commands like these:"
 
 
 async def handle(message: str, context: dict[str, Any]) -> dict[str, Any]:
-    return await Assistant(message, context).run()
+    """Language model first (when configured); the local rule-based parser is the fallback."""
+    cfg = llm.provider_config()
+    if not cfg["configured"]:
+        out = await Assistant(message, context).run()
+        return {**out, "llm": False, "fallback_reason": None}
+
+    assistant = Assistant(message, context)
+    try:
+        reply = await llm.chat(assistant, message)
+    except llm.LLMUnavailable as exc:
+        out = await Assistant(message, context).run()  # fresh state: discard partial tool effects
+        return {**out, "llm": False, "fallback_reason": f"Language model unavailable ({exc}); answered by the local command parser."}
+
+    return {
+        "id": uuid.uuid4().hex[:12],
+        "provider": f"{cfg['provider']}:{cfg['model']}",
+        "llm": True,
+        "fallback_reason": None,
+        "intent": "llm",
+        "tools_used": assistant.tools_used,
+        "reply": reply,
+        "data": assistant.data,
+        "actions": assistant.actions,
+        "context": {"last_location": assistant.last_location, "last_intent": assistant.last_intent, "last_trip": assistant.last_trip},
+        "generated_at": utc_now_iso(),
+    }

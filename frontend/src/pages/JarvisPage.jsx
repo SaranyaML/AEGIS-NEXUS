@@ -43,7 +43,15 @@ export default function JarvisPage() {
           </div>
           <div>
             <dt>Mode</dt>
-            <dd className="small">{provider ? `${provider.name} — ${provider.type}` : '—'}</dd>
+            <dd className="small">
+              {!provider
+                ? '—'
+                : provider.llm
+                  ? `${provider.name} · ${provider.model} (LLM, verified)`
+                  : provider.configured
+                    ? `${provider.name} · ${provider.model} configured, not yet verified; local parser as fallback`
+                    : 'Local rule-based command parser (no LLM configured)'}
+            </dd>
           </div>
           <div>
             <dt>Voice input</dt>
@@ -55,8 +63,10 @@ export default function JarvisPage() {
           </div>
         </dl>
         <p className="subtle small">
-          Local mode understands fixed command patterns — no large language model is used. Every number comes from live
-          data tools. Shortcut: <kbd>Ctrl</kbd> + <kbd>J</kbd> opens JARVIS anywhere.
+          {provider?.configured
+            ? 'A language model chooses which live data tools to call and writes the reply; if it fails, the local command parser answers instead.'
+            : 'Local mode understands fixed command patterns — no large language model is used.'}{' '}
+          Every number comes from live data tools. Shortcut: <kbd>Ctrl</kbd> + <kbd>J</kbd> opens JARVIS anywhere.
         </p>
 
         <section aria-labelledby="cap-title">

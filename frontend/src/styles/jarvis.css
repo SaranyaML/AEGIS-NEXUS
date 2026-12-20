@@ -160,3 +160,4 @@ kbd {
   .jarvis-main { height: 70vh; }
   .jv-panel { top: auto; height: 75vh; right: var(--sp-2); left: var(--sp-2); width: auto; bottom: var(--sp-2); }
 }
+.jv-fallback { margin: 4px 0 0; color: var(--warning, #F2B84B); max-width: 46ch; }

@@ -248,9 +248,30 @@ const GlobeViewer = forwardRef(function GlobeViewer(
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!ready || !viewer) return;
-    if (!terrain) viewer.scene.terrainProvider = new EllipsoidTerrainProvider();
-    else if (HAS_ION) viewer.scene.setTerrain(Terrain.fromWorldTerrain({ requestVertexNormals: true }));
-    else viewer.scene.terrainProvider = createTerrariumTerrain(); // real elevation, no key needed
+    const report = (t) => onStatusRef.current?.({ terrainSource: t.source, terrainNote: t.note || null });
+    if (!terrain) {
+      viewer.scene.terrainProvider = new EllipsoidTerrainProvider();
+      report({ source: 'off' });
+    } else if (HAS_ION) {
+      // Cesium World Terrain; if ion refuses or fails, fall back to the open Terrain Tiles.
+      const t = Terrain.fromWorldTerrain({ requestVertexNormals: true });
+      let settled = false;
+      t.readyEvent.addEventListener(() => {
+        settled = true;
+        report({ source: 'cesium' });
+      });
+      t.errorEvent.addEventListener((err) => {
+        if (settled || viewer.isDestroyed()) return;
+        settled = true;
+        viewer.scene.terrainProvider = createTerrariumTerrain();
+        viewer.scene.requestRender();
+        report({ source: 'terrarium', note: `Cesium World Terrain unavailable (${err?.message || err || 'ion error'}); using Terrain Tiles` });
+      });
+      viewer.scene.setTerrain(t);
+    } else {
+      viewer.scene.terrainProvider = createTerrariumTerrain(); // real elevation, no key needed
+      report({ source: 'terrarium' });
+    }
     viewer.scene.requestRender();
   }, [terrain, ready]);
 

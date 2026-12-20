@@ -142,8 +142,13 @@ Open http://localhost:5173 · API docs at http://localhost:8000/docs
 | File | Variable | Purpose |
 |---|---|---|
 | `frontend/.env.local` | `VITE_API_URL` | Backend URL (`http://localhost:8000` locally) |
-| `frontend/.env.local` | `VITE_CESIUM_ION_TOKEN` | Optional, free Cesium ion token: upgrades to Cesium World Terrain and Cesium imagery. Without it the globe uses Sentinel-2 imagery on open Terrain Tiles |
+| `frontend/.env.local` | `VITE_CESIUM_ION_ACCESS_TOKEN` | Optional, free Cesium ion token (browser token: give it `assets:read` only and restrict its allowed URLs). Verified with a real ion API call, then enables Cesium World Terrain + Bing aerial imagery. Without it, or if ion rejects it, the globe uses Sentinel-2 imagery on open Terrain Tiles |
+| `backend/.env` | `GEMINI_API_KEY` (+ `GEMINI_MODEL`) | Optional: makes JARVIS an LLM assistant (Google Gemini API) that calls the app's real data tools. Server-side only |
+| `backend/.env` | `JARVIS_LLM_PROVIDER=bedrock`, `BEDROCK_MODEL_ID`, `AWS_REGION` | Optional alternative: Amazon Bedrock (Converse API with tool use) via the standard AWS credential chain. Billed per token |
+| `backend/.env` | `STORAGE_BACKEND=sqlite` | Persist assessments in a local SQLite file (default: memory) |
 | `backend/.env` | `ALLOWED_ORIGINS`, `NOMINATIM_USER_AGENT`, `WEATHER_CACHE_SECONDS`, … | See `backend/.env.example` |
+
+JARVIS without an LLM falls back to the local rule-based command parser, and does so automatically whenever the model fails (timeout, quota, network); each reply shows which engine answered. The System Monitor marks the AI provider ONLINE only after a real model call succeeds.
 
 No secrets are committed; `.env*` files (except examples) are git-ignored.
 

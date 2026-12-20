@@ -4,11 +4,12 @@
  * Every source here is REAL imagery. None is live video: satellite basemaps are
  * cloud-free composites from a stated year, and labels in the UI say so.
  *
- * The Cesium ion token (VITE_CESIUM_ION_TOKEN) is a public browser token — restrict it to
+ * The Cesium ion token (VITE_CESIUM_ION_ACCESS_TOKEN) is a public browser token — restrict it to
  * your domains in the Cesium ion dashboard. It is optional: without it the globe still shows
- * real satellite imagery (Sentinel-2 / NASA), but no 3D terrain.
+ * real satellite imagery (Sentinel-2 / NASA) and real terrain (Terrain Tiles, AWS Open Data).
  */
-export const CESIUM_ION_TOKEN = (import.meta.env.VITE_CESIUM_ION_TOKEN || '').trim();
+// VITE_CESIUM_ION_ACCESS_TOKEN (preferred); VITE_CESIUM_ION_TOKEN is still accepted from earlier setups.
+export const CESIUM_ION_TOKEN = (import.meta.env.VITE_CESIUM_ION_ACCESS_TOKEN || import.meta.env.VITE_CESIUM_ION_TOKEN || '').trim();
 export const HAS_ION = CESIUM_ION_TOKEN.length > 0;
 
 export const BASE_LAYERS = [

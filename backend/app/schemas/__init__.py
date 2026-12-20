@@ -42,11 +42,17 @@ class LastTrip(BaseModel):
     mode: Literal["road", "train", "flight"] = "road"
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(default="", max_length=1500)
+
+
 class JarvisContext(BaseModel):
     last_location: LastLocation | None = None
     last_trip: LastTrip | None = None
     last_intent: str | None = Field(default=None, max_length=40)
     watchlist: list[LocationInput] = Field(default_factory=list, max_length=12)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
 
 
 class JarvisRequest(BaseModel):

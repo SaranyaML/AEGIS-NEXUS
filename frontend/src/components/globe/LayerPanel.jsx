@@ -28,7 +28,7 @@ function Toggle({ id, label, hint, checked, onChange, disabled }) {
   );
 }
 
-export default function LayerPanel({ layers, setLayer, riskOn, setRiskOn, radarInfo }) {
+export default function LayerPanel({ layers, setLayer, riskOn, setRiskOn, radarInfo, ionAvailable = false, ionDetail = '' }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -53,7 +53,7 @@ export default function LayerPanel({ layers, setLayer, riskOn, setRiskOn, radarI
           <fieldset className="lp-section">
             <legend>Base map</legend>
             {BASE_LAYERS.map((b) => {
-              const disabled = b.requiresIon && !HAS_ION;
+              const disabled = b.requiresIon && !ionAvailable;
               return (
                 <label key={b.id} className={`lp-radio ${disabled ? 'is-disabled' : ''}`}>
                   <input
@@ -65,7 +65,7 @@ export default function LayerPanel({ layers, setLayer, riskOn, setRiskOn, radarI
                   />
                   <span>
                     {b.label}
-                    <span className="lp-hint">{disabled ? 'Needs a Cesium ion token' : b.note}</span>
+                    <span className="lp-hint">{disabled ? (HAS_ION ? `Cesium ion unavailable: ${ionDetail || 'checking…'}` : 'Needs a Cesium ion token') : b.note}</span>
                   </span>
                 </label>
               );

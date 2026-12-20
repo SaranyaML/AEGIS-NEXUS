@@ -147,8 +147,14 @@ export default function JarvisChat({ compact = false, autoFocus = false }) {
                 </div>
               )}
             </div>
+            {m.fallback && <p className="jv-fallback small">{m.fallback}</p>}
             <span className="jv-meta">
-              {m.role === 'user' ? (m.source === 'voice' ? 'You (voice)' : 'You') : `JARVIS${m.provider ? ' · local mode' : ''}`} ·{' '}
+              {m.role === 'user'
+                ? m.source === 'voice'
+                  ? 'You (voice)'
+                  : 'You'
+                : `JARVIS${m.llm ? ` · ${m.provider} (LLM)${m.tools?.length ? ` · tools: ${m.tools.join(', ')}` : ''}` : m.provider ? ' · local mode' : ''}`}{' '}
+              ·{' '}
               <time dateTime={m.at}>{time(m.at)}</time>
             </span>
           </div>

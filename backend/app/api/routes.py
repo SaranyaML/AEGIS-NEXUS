@@ -11,6 +11,7 @@ from datetime import datetime
 from app.schemas import BatchRiskRequest, JarvisRequest, TravelRequest
 from app.services import christmas, travel
 from app.services.jarvis import assistant as jarvis_assistant
+from app.services.jarvis import llm as jarvis_llm
 from app.services import connectivity, geocoding, open_meteo, risk_engine
 from app.services.intelligence import assess_location, assess_named
 from app.services.runtime import UpstreamError, source_status, utc_now_iso
@@ -27,6 +28,19 @@ def _upstream(exc: UpstreamError) -> HTTPException:
     return HTTPException(status_code=502, detail=str(exc))
 
 
+def _ai_status() -> dict:
+    st = jarvis_llm.status()
+    return {
+        "name": st["provider"] or "local",
+        "model": st["model"],
+        "configured": st["configured"],
+        "reason": st["reason"],
+        "llm": st["verified"],  # True only after a real model call succeeded
+        "last_call": st["last_call"],
+        "fallback": "local rule-based command parser",
+    }
+
+
 @router.get("/health", tags=["system"])
 async def health():
     """Real service status — upstream states reflect the most recent actual calls."""
@@ -37,7 +51,7 @@ async def health():
         "uptime_seconds": round(time.monotonic() - _started),
         "storage": store.kind,
         "storage_detail": store.describe(),
-        "ai_provider": {"name": jarvis_assistant.PROVIDER, "type": "rule-based command parser", "llm": False},
+        "ai_provider": _ai_status(),
         "data_sources": source_status(),
     }
 
@@ -47,6 +61,7 @@ async def status_check():
     """Actively probe Open-Meteo, Nominatim and OSRM with one small real request each (rate-limited)
     and check that assessment storage can be read. Nothing is reported online without a real success."""
     result = await connectivity.check_all()
+    result["llm"] = await jarvis_llm.probe()
     try:
         result["storage"] = {"ok": True, **store.check()}
     except Exception as exc:  # noqa: BLE001 — report any storage failure as-is
@@ -138,7 +153,7 @@ async def jarvis(body: JarvisRequest):
 
 @router.get("/api/jarvis/suggestions", tags=["jarvis"])
 async def jarvis_suggestions():
-    return {"provider": jarvis_assistant.PROVIDER, "suggestions": jarvis_assistant.SUGGESTIONS}
+    return {"provider": jarvis_llm.provider_config()["provider"] or "local", "suggestions": jarvis_assistant.SUGGESTIONS}
 
 
 @router.get("/api/assessments/recent", tags=["risk"])
