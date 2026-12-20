@@ -3,7 +3,19 @@
  * The base URL comes from VITE_API_URL; nothing secret ever lives in the frontend.
  */
 
-export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+/**
+ * Normalises the configured base URL so common copy-paste mistakes don't silently break every request:
+ * surrounding whitespace, a doubled scheme ("https://https://host"), a missing scheme and trailing slashes.
+ */
+export function normalizeApiUrl(raw) {
+  let url = (raw || '').trim();
+  if (!url) return '';
+  url = url.replace(/^(https?:\/\/)+(https?:\/\/)/i, '$2'); // keep the last scheme of a repeated one
+  if (!/^https?:\/\//i.test(url)) url = `${/^(localhost|127\.0\.0\.1)(:|$)/.test(url) ? 'http' : 'https'}://${url}`;
+  return url.replace(/\/+$/, '');
+}
+
+export const API_URL = normalizeApiUrl(import.meta.env.VITE_API_URL);
 
 export const isApiConfigured = () => API_URL.length > 0;
 
@@ -49,7 +61,8 @@ async function request(path, { method = 'GET', body, signal, timeoutMs = 20000 }
 const q = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null)).toString();
 
 export const api = {
-  health: (opts) => request('/health', { timeoutMs: 4000, ...opts }),
+  // Generous enough for a serverless cold start (Vercel), still short enough to report a dead backend.
+  health: (opts) => request('/health', { timeoutMs: 12000, ...opts }),
   statusCheck: (opts) => request('/api/status/check', { method: 'POST', timeoutMs: 30000, ...opts }),
   geocode: (query, opts) => request(`/api/geocode?${q({ q: query, limit: 5 })}`, opts),
   elevation: (lat, lon, opts) => request(`/api/elevation?${q({ lat, lon })}`, opts),

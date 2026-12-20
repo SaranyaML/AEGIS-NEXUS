@@ -62,12 +62,20 @@ async def health():
     }
 
 
+async def _llm_probe_capped() -> dict:
+    try:
+        return await asyncio.wait_for(jarvis_llm.probe(), 20)
+    except asyncio.TimeoutError:
+        return {"ok": False, "configured": jarvis_llm.provider_config()["configured"], "detail": "Model check timed out after 20s"}
+
+
 @router.post("/api/status/check", tags=["system"])
 async def status_check():
     """Actively probe Open-Meteo, Nominatim and OSRM with one small real request each (rate-limited)
     and check that assessment storage can be read. Nothing is reported online without a real success."""
-    result = await connectivity.check_all()
-    result["llm"] = await jarvis_llm.probe()
+    # The upstream probes and the model probe run side by side; each has its own time limit.
+    result, llm = await asyncio.gather(connectivity.check_all(), _llm_probe_capped())
+    result["llm"] = llm
     try:
         result["storage"] = {"ok": True, **store.check()}
     except Exception as exc:  # noqa: BLE001 — report any storage failure as-is

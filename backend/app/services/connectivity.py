@@ -17,6 +17,7 @@ from app.services import geocoding, routing
 from app.services.runtime import get_client, record_failure, record_success, source_status, utc_now_iso
 
 PROBE_INTERVAL = 60  # seconds between real probe rounds; calls inside the window get the last result
+PROBE_TIMEOUT = 12.0  # hard cap per probe, so the System Monitor check always answers promptly
 _lock = asyncio.Lock()
 _last_round = 0.0
 _last_result: dict[str, Any] = {}
@@ -61,6 +62,15 @@ def _judge(source: str, res: httpx.Response) -> tuple[bool, str]:
     return True, "HTTP 200"
 
 
+async def _capped(source: str, coro) -> dict[str, Any]:
+    """Run one probe with a hard time limit; a timeout is reported as a failure, never as online."""
+    try:
+        return await asyncio.wait_for(coro, PROBE_TIMEOUT)
+    except asyncio.TimeoutError:
+        record_failure(source, f"no answer within {PROBE_TIMEOUT:g}s (connectivity check)")
+        return {"ok": False, "detail": f"timed out after {PROBE_TIMEOUT:g}s"}
+
+
 async def check_all() -> dict[str, Any]:
     """Run one probe round (or return the recent one) and the resulting source status."""
     global _last_round, _last_result
@@ -69,17 +79,34 @@ async def check_all() -> dict[str, Any]:
         if fresh:
             ua = {"User-Agent": settings.nominatim_user_agent}
             client = get_client()
-            # Share the per-service rate limiters with normal traffic.
-            async with geocoding._lock:
-                nominatim = await _probe(
-                    "nominatim", lambda: client.get(NOMINATIM_STATUS_URL, params={"format": "json"}, headers=ua)
+
+            async def nominatim_probe():
+                # Share the per-service rate limiters with normal traffic.
+                async with geocoding._lock:
+                    try:
+                        return await _probe(
+                            "nominatim", lambda: client.get(NOMINATIM_STATUS_URL, params={"format": "json"}, headers=ua)
+                        )
+                    finally:
+                        geocoding._last_call = time.monotonic()
+
+            async def osrm_probe():
+                async with routing._lock:
+                    try:
+                        return await _probe(
+                            "osrm", lambda: client.get(OSRM_PROBE_URL, params={"overview": "false"}, headers=ua)
+                        )
+                    finally:
+                        routing._last = time.monotonic()
+
+            async def meteo_probe():
+                return await _probe(
+                    "open-meteo", lambda: client.get(OPEN_METEO_PROBE_URL, params={"latitude": 16.3, "longitude": 80.44})
                 )
-                geocoding._last_call = time.monotonic()
-            async with routing._lock:
-                osrm = await _probe("osrm", lambda: client.get(OSRM_PROBE_URL, params={"overview": "false"}, headers=ua))
-                routing._last = time.monotonic()
-            meteo = await _probe(
-                "open-meteo", lambda: client.get(OPEN_METEO_PROBE_URL, params={"latitude": 16.3, "longitude": 80.44})
+
+            # In parallel, each capped, so one slow provider cannot stall the whole check.
+            nominatim, osrm, meteo = await asyncio.gather(
+                _capped("nominatim", nominatim_probe()), _capped("osrm", osrm_probe()), _capped("open-meteo", meteo_probe())
             )
             _last_round = time.monotonic()
             _last_result = {"checked_at": utc_now_iso(), "probes": {"nominatim": nominatim, "osrm": osrm, "open-meteo": meteo}}
