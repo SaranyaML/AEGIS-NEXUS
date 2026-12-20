@@ -7,6 +7,35 @@ import { API_URL, api } from '../services/api.js';
 import { BASE_LAYERS, NIGHT_LIGHTS, RADAR } from '../config/globe.js';
 import { verifyIon } from '../components/globe/ionAuth.js';
 
+const STORAGE_NAMES = { memory: 'in memory', sqlite: 'SQLite', dynamodb: 'DynamoDB' };
+
+/** Where this build and its API actually run, read from the real hostnames (no assumptions). */
+function hostOf(url) {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+function platformOf(host) {
+  if (!host) return null;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') return 'Local';
+  if (host.endsWith('.vercel.app')) return 'Vercel';
+  if (host.endsWith('.pages.dev')) return 'Cloudflare Pages';
+  if (host.endsWith('.onrender.com')) return 'Render';
+  if (host.endsWith('.amazonaws.com') || host.endsWith('.amplifyapp.com')) return 'AWS';
+  return 'Hosted';
+}
+function describeDeployment() {
+  const web = platformOf(typeof window !== 'undefined' ? window.location.hostname : '') || 'Local';
+  const apiHost = hostOf(API_URL);
+  const api = platformOf(apiHost);
+  if (!api) return { label: web, detail: 'Frontend only: no backend URL configured' };
+  if (web === 'Local' && api === 'Local') return { label: 'Local', detail: 'Running on this computer' };
+  return { label: web === api ? web : `${web} + ${api}`, detail: `Frontend ${web} · API ${apiHost}` };
+}
+const deployment = describeDeployment();
+
 const fmtTime = (d) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
 const fmtUptime = (s) => {
   if (typeof s !== 'number') return '—';
@@ -225,7 +254,7 @@ export default function SystemPage() {
     ...aiRows(health, check),
     online
       ? {
-          name: 'Assessment storage (SQLite)',
+          name: `Assessment storage (${STORAGE_NAMES[health.detail.storage] || health.detail.storage})`,
           via: 'backend',
           ...(check.result?.storage
             ? check.result.storage.ok
@@ -237,7 +266,7 @@ export default function SystemPage() {
               : { state: 'offline', detail: `Storage check failed: ${check.result.storage.detail}` }
             : { state: check.state === 'running' ? 'checking' : 'unchecked', detail: health.detail.storage_detail || health.detail.storage }),
         }
-      : { name: 'Assessment storage (SQLite)', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
+      : { name: 'Assessment storage', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
     ...geoRows(ion, browserRows),
     ...browserRows,
   ];
@@ -286,8 +315,8 @@ export default function SystemPage() {
         </div>
         <div className="kpi glass">
           <span className="kpi-label">Cloud deployment</span>
-          <span className="kpi-value kpi-text">{online && health.detail.storage === 'dynamodb' ? 'AWS' : 'Local'}</span>
-          <span className="kpi-sub">{online && health.detail.storage === 'dynamodb' ? 'Lambda + DynamoDB' : 'Not deployed to AWS yet'}</span>
+          <span className="kpi-value kpi-text">{deployment.label}</span>
+          <span className="kpi-sub">{deployment.detail}</span>
         </div>
       </section>
 
