@@ -1,0 +1,28 @@
+# Render Blueprint for the AEGIS NEXUS FastAPI backend (free web service).
+# Render dashboard -> New -> Blueprint -> pick this repository. Values marked sync:false are asked for
+# in the dashboard and never stored in this file.
+services:
+  - type: web
+    name: aegis-nexus-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.7
+      - key: GEMINI_API_KEY        # secret: Google AI Studio key
+        sync: false
+      - key: ALLOWED_ORIGINS       # your Cloudflare Pages URL, e.g. https://aegis-nexus.pages.dev
+        sync: false
+      - key: ALLOWED_ORIGIN_REGEX  # optional, e.g. ^https://([a-z0-9-]+\.)?aegis-nexus\.pages\.dev$
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: STORAGE_BACKEND
+        value: memory
+      - key: AEGIS_ENV
+        value: production

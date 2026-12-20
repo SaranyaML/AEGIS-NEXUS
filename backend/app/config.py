@@ -29,6 +29,8 @@ class Settings:
             "https://aegis-nexus-coral.vercel.app,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173",
         )
     )
+    # Optional full-match regex for extra origins, e.g. per-deployment preview URLs on Cloudflare Pages.
+    allowed_origin_regex: str = os.getenv("ALLOWED_ORIGIN_REGEX", "").strip()
     # Identifies this application to OpenStreetMap Nominatim, as its usage policy requires.
     nominatim_user_agent: str = os.getenv("NOMINATIM_USER_AGENT", "AEGIS-NEXUS/0.4 (Winter Hacks 2026 project)")
     weather_cache_seconds: int = int(os.getenv("WEATHER_CACHE_SECONDS", "600"))

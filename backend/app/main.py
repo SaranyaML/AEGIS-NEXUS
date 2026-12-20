@@ -36,6 +36,8 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
+    # Optional, e.g. ^https://([a-z0-9-]+\.)?aegis-nexus\.pages\.dev$ for Cloudflare Pages preview URLs.
+    allow_origin_regex=settings.allowed_origin_regex or None,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
