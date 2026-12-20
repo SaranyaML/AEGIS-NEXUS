@@ -7,7 +7,7 @@ import { API_URL, api } from '../services/api.js';
 import { BASE_LAYERS, NIGHT_LIGHTS, RADAR } from '../config/globe.js';
 import { verifyIon } from '../components/globe/ionAuth.js';
 
-const STORAGE_NAMES = { memory: 'in memory', sqlite: 'SQLite', dynamodb: 'DynamoDB' };
+const STORAGE_NAMES = { memory: 'in memory', sqlite: 'SQLite', dynamodb: 'DynamoDB', redis: 'Upstash Redis' };
 
 /** Where this build and its API actually run, read from the real hostnames (no assumptions). */
 function hostOf(url) {
