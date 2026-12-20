@@ -3,7 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { Activity, RefreshCw } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import StatusPill from '../components/ui/StatusPill.jsx';
-import { API_URL } from '../services/api.js';
+import { API_URL, api } from '../services/api.js';
 import { BASE_LAYERS, HAS_ION, NIGHT_LIGHTS, RADAR } from '../config/globe.js';
 
 const fmtTime = (d) => (d ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—');
@@ -14,17 +14,30 @@ const fmtUptime = (s) => {
   return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`;
 };
 
-/** Status row for a backend-side source, from the backend's record of its most recent real call. */
-function backendSource(name, key, health) {
-  if (health.state !== 'online') return { name, via: 'backend', state: 'planned', detail: 'Requires the backend' };
-  const s = health.detail.data_sources?.[key];
-  if (!s) return { name, via: 'backend', state: 'checking', detail: 'Not called yet since the backend started' };
+/**
+ * Status row for a backend-side source. Online only after a real request to it succeeded — either a
+ * normal API call or the active connectivity check (POST /api/status/check).
+ */
+function backendSource(name, key, health, check) {
+  if (health.state !== 'online') return { name, via: 'backend', state: 'unavailable', detail: 'Backend not reachable, so this can\u2019t be checked' };
+  if (check.state === 'running') return { name, via: 'backend', state: 'checking', detail: 'Connectivity check in progress' };
+  const s = check.result?.data_sources?.[key] || health.detail.data_sources?.[key];
+  if (!s) {
+    return {
+      name,
+      via: 'backend',
+      state: check.state === 'error' ? 'unavailable' : 'unchecked',
+      detail: check.state === 'error' ? `Connectivity check failed: ${check.error}` : 'Not called yet since the backend started',
+    };
+  }
+  const probe = check.result?.probes?.[key];
   const ok = s.state === 'online';
+  const latency = probe?.ok && probe.latency_ms != null ? ` · ${probe.latency_ms} ms` : '';
   return {
     name,
     via: 'backend',
     state: ok ? 'online' : 'offline',
-    detail: ok ? 'Last call succeeded' : `Last call failed: ${s.detail}`,
+    detail: ok ? `Last request succeeded${latency}` : `Last request failed: ${s.detail}`,
     checkedAt: new Date(ok ? s.last_success : s.last_error),
   };
 }
@@ -87,13 +100,31 @@ export default function SystemPage() {
     );
   }, []);
 
+  // Active probe of the backend's upstream providers (rate-limited server-side to one round a minute).
+  const [check, setCheck] = useState({ state: 'idle' });
+  const runBackendCheck = useCallback(async () => {
+    setCheck((c) => ({ ...c, state: 'running' }));
+    try {
+      const result = await api.statusCheck();
+      setCheck({ state: 'done', result });
+    } catch (err) {
+      setCheck({ state: 'error', error: err.message || 'request failed' });
+    }
+  }, []);
+
   useEffect(() => {
     runBrowserChecks();
   }, [runBrowserChecks]);
 
-  const checkAll = () => {
-    refreshHealth();
+  const backendOnline = health.state === 'online';
+  useEffect(() => {
+    if (backendOnline) runBackendCheck();
+  }, [backendOnline, runBackendCheck]);
+
+  const checkAll = async () => {
+    await refreshHealth();
     runBrowserChecks();
+    runBackendCheck();
   };
 
   const online = health.state === 'online';
@@ -110,30 +141,43 @@ export default function SystemPage() {
           : health.detail || 'Waiting for first check',
       checkedAt: health.checkedAt,
     },
-    backendSource('Weather & elevation (Open-Meteo)', 'open-meteo', health),
-    backendSource('Location search (OpenStreetMap Nominatim)', 'nominatim', health),
-    backendSource('Road routing (OSRM)', 'osrm', health),
+    backendSource('Weather & elevation (Open-Meteo)', 'open-meteo', health, check),
+    backendSource('Location search (OpenStreetMap Nominatim)', 'nominatim', health, check),
+    backendSource('Road routing (OSRM)', 'osrm', health, check),
     online
       ? {
           name: 'AI provider (JARVIS)',
           via: 'backend',
           state: health.detail.ai_provider?.llm ? 'online' : 'limited',
-          detail: health.detail.ai_provider?.llm ? `${health.detail.ai_provider.name} (LLM)` : 'Local mode — rule-based command parser, no LLM connected',
+          detail: health.detail.ai_provider?.llm ? `${health.detail.ai_provider.name} (LLM)` : 'Local rule-based command parser, no AI/LLM provider connected (answers come from live data tools)',
         }
-      : { name: 'AI provider (JARVIS)', via: 'backend', state: 'planned', detail: 'Requires the backend' },
+      : { name: 'AI provider (JARVIS)', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
     online
       ? {
           name: 'Assessment storage',
           via: 'backend',
-          state: health.detail.storage === 'dynamodb' ? 'online' : 'limited',
-          detail: health.detail.storage === 'dynamodb' ? 'Amazon DynamoDB' : 'In memory — resets when the backend restarts',
+          ...(check.result?.storage
+            ? check.result.storage.ok
+              ? {
+                  state: check.result.storage.persistent ? 'online' : 'limited',
+                  detail: `${health.detail.storage_detail || health.detail.storage} · ${check.result.storage.detail}`,
+                  checkedAt: new Date(check.result.checked_at),
+                }
+              : { state: 'offline', detail: `Storage check failed: ${check.result.storage.detail}` }
+            : { state: check.state === 'running' ? 'checking' : 'unchecked', detail: health.detail.storage_detail || health.detail.storage }),
         }
-      : { name: 'Assessment storage', via: 'backend', state: 'planned', detail: 'Requires the backend' },
+      : { name: 'Assessment storage', via: 'backend', state: 'unavailable', detail: 'Backend not reachable' },
     {
       name: 'Cesium ion (World Terrain, Bing imagery)',
       via: 'browser',
       state: HAS_ION ? 'configured' : 'not-configured',
-      detail: HAS_ION ? 'Token set' : 'Optional — no VITE_CESIUM_ION_TOKEN; open Terrain Tiles and Sentinel-2 are used instead',
+      detail: HAS_ION ? 'Token set (not verified here; Earth page reports token errors)' : 'Not configured: no VITE_CESIUM_ION_TOKEN. The Earth uses open Terrain Tiles + Sentinel-2 instead',
+    },
+    {
+      name: 'Imagery shown on 3D Earth',
+      via: 'browser',
+      state: 'configured',
+      detail: 'Default: Sentinel-2 cloudless 2024 (EOX) by day + NASA Black Marble night lights on the night side. Blue Marble and OpenStreetMap are switchable in Layers',
     },
     ...browserRows,
   ];
@@ -149,8 +193,8 @@ export default function SystemPage() {
         description="Live, checked status of the backend, the AI provider and every data source. Preferences are in Settings."
         actions={
           <>
-            <button className="btn" onClick={checkAll} disabled={health.state === 'checking'}>
-              <RefreshCw size={16} aria-hidden="true" className={health.state === 'checking' ? 'spin' : undefined} /> Check everything
+            <button className="btn" onClick={checkAll} disabled={health.state === 'checking' || check.state === 'running'}>
+              <RefreshCw size={16} aria-hidden="true" className={health.state === 'checking' || check.state === 'running' ? 'spin' : undefined} /> Check everything
             </button>
             <Link className="btn" to="/settings">
               Settings

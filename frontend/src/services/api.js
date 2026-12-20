@@ -50,6 +50,7 @@ const q = (params) => new URLSearchParams(Object.entries(params).filter(([, v]) 
 
 export const api = {
   health: (opts) => request('/health', { timeoutMs: 4000, ...opts }),
+  statusCheck: (opts) => request('/api/status/check', { method: 'POST', timeoutMs: 30000, ...opts }),
   geocode: (query, opts) => request(`/api/geocode?${q({ q: query, limit: 5 })}`, opts),
   elevation: (lat, lon, opts) => request(`/api/elevation?${q({ lat, lon })}`, opts),
   weather: (lat, lon, opts) => request(`/api/weather?${q({ lat, lon })}`, opts),

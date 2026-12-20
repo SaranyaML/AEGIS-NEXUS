@@ -11,7 +11,7 @@ from datetime import datetime
 from app.schemas import BatchRiskRequest, JarvisRequest, TravelRequest
 from app.services import christmas, travel
 from app.services.jarvis import assistant as jarvis_assistant
-from app.services import geocoding, open_meteo, risk_engine
+from app.services import connectivity, geocoding, open_meteo, risk_engine
 from app.services.intelligence import assess_location, assess_named
 from app.services.runtime import UpstreamError, source_status, utc_now_iso
 from app.services.store import store
@@ -36,9 +36,22 @@ async def health():
         "time": utc_now_iso(),
         "uptime_seconds": round(time.monotonic() - _started),
         "storage": store.kind,
+        "storage_detail": store.describe(),
         "ai_provider": {"name": jarvis_assistant.PROVIDER, "type": "rule-based command parser", "llm": False},
         "data_sources": source_status(),
     }
+
+
+@router.post("/api/status/check", tags=["system"])
+async def status_check():
+    """Actively probe Open-Meteo, Nominatim and OSRM with one small real request each (rate-limited)
+    and check that assessment storage can be read. Nothing is reported online without a real success."""
+    result = await connectivity.check_all()
+    try:
+        result["storage"] = {"ok": True, **store.check()}
+    except Exception as exc:  # noqa: BLE001 — report any storage failure as-is
+        result["storage"] = {"ok": False, "kind": store.kind, "detail": type(exc).__name__}
+    return result
 
 
 @router.get("/api/geocode", tags=["geo"])

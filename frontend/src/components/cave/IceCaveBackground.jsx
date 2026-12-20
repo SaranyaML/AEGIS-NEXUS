@@ -242,10 +242,10 @@ export default function IceCaveBackground({ reduceMotion = false }) {
 
   return (
     <div className={`ice-cave is-${mode}`} aria-hidden="true">
-      {/* Static fallback: an original cave frame, only fetched when WebGL can't be used. */}
+      {/* Original cave frame shown while WebGL starts, and as the fallback when it can't be used. */}
       <div
         className="ice-cave-static"
-        style={mode === 'static' ? { backgroundImage: `url("${frameUrl(staticFrame)}")` } : undefined}
+        style={mode !== 'webgl' ? { backgroundImage: `url("${frameUrl(staticFrame)}")` } : undefined}
       />
       <div ref={hostRef} className="ice-cave-host" />
       <div className="ice-cave-veil" />

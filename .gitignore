@@ -33,3 +33,7 @@ npm-debug.log*
 
 # Data (large raw datasets live in S3, not git)
 ml-engine/data/raw/
+
+# Local SQLite assessment store
+backend/data/
+*.db

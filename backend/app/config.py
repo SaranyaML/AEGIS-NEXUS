@@ -5,10 +5,12 @@ Never hard-code secrets here: set them in the environment or in an untracked .en
 
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Load backend/.env by path, so it works whatever directory the server is started from.
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 def _list(name: str, default: str) -> list[str]:

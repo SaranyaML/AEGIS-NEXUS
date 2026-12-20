@@ -1,11 +1,16 @@
 """Storage for risk assessments.
 
-STORAGE_BACKEND=memory   (default, local development) — lost on restart
+STORAGE_BACKEND=memory   (default) — process memory, lost on restart; per-instance on Lambda
+STORAGE_BACKEND=sqlite   (local persistence) — file at SQLITE_PATH (default backend/data/assessments.db);
+                         survives restarts; single machine only — not for Lambda (its disk is ephemeral)
 STORAGE_BACKEND=dynamodb (AWS) — table name from ASSESSMENTS_TABLE; items expire after 30 days (TTL)
 """
 
+import json
 import logging
 import os
+import sqlite3
+import threading
 import time
 from collections import deque
 from decimal import Decimal
@@ -26,6 +31,56 @@ class MemoryAssessmentStore:
 
     def recent(self, limit: int = 20) -> list[dict[str, Any]]:
         return list(self._items)[:limit]
+
+    def describe(self) -> str:
+        return "In memory: lost when the backend restarts; not shared between instances"
+
+    def check(self) -> dict[str, Any]:
+        return {"kind": self.kind, "persistent": False, "detail": f"{len(self._items)} assessments held in memory"}
+
+
+class SqliteAssessmentStore:
+    """Persistent local store: one SQLite file, newest-first queries, 30-day retention."""
+
+    kind = "sqlite"
+
+    def __init__(self, path: str):
+        self.path = os.path.abspath(path)
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(self.path, check_same_thread=False)
+        with self._lock, self._conn:
+            self._conn.execute(
+                "CREATE TABLE IF NOT EXISTS assessments ("
+                "id TEXT PRIMARY KEY, generated_at TEXT NOT NULL, expires_at INTEGER NOT NULL, body TEXT NOT NULL)"
+            )
+            self._conn.execute("CREATE INDEX IF NOT EXISTS ix_generated ON assessments (generated_at DESC)")
+            self._conn.execute("DELETE FROM assessments WHERE expires_at < ?", (int(time.time()),))
+
+    def save(self, record: dict[str, Any]) -> None:
+        try:
+            with self._lock, self._conn:
+                self._conn.execute(
+                    "INSERT OR REPLACE INTO assessments (id, generated_at, expires_at, body) VALUES (?, ?, ?, ?)",
+                    (record["id"], record["generated_at"], int(time.time()) + TTL_DAYS * 86400, json.dumps(record)),
+                )
+        except Exception:  # storage must never break a risk response
+            logger.exception("Could not save assessment %s", record.get("id"))
+
+    def recent(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT body FROM assessments ORDER BY generated_at DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [json.loads(r[0]) for r in rows]
+
+    def describe(self) -> str:
+        return f"SQLite file {os.path.basename(self.path)}: persists across restarts (this machine only)"
+
+    def check(self) -> dict[str, Any]:
+        with self._lock:
+            (count,) = self._conn.execute("SELECT COUNT(*) FROM assessments").fetchone()
+        return {"kind": self.kind, "persistent": True, "detail": f"Read OK: {count} stored assessments"}
 
 
 def to_dynamo(value: Any) -> Any:
@@ -84,6 +139,19 @@ class DynamoAssessmentStore:
         ]
 
 
+def _dynamo_describe(self) -> str:
+    return f"Amazon DynamoDB table {self.table.name}: persistent, 30-day TTL"
+
+
+def _dynamo_check(self) -> dict[str, Any]:
+    self.table.load()  # real DescribeTable call
+    return {"kind": self.kind, "persistent": True, "detail": f"Table {self.table.name} reachable"}
+
+
+DynamoAssessmentStore.describe = _dynamo_describe
+DynamoAssessmentStore.check = _dynamo_check
+
+
 def _create_store():
     backend = os.getenv("STORAGE_BACKEND", "memory").lower()
     if backend == "dynamodb":
@@ -91,6 +159,9 @@ def _create_store():
         if not table:
             raise RuntimeError("STORAGE_BACKEND=dynamodb requires ASSESSMENTS_TABLE.")
         return DynamoAssessmentStore(table)
+    if backend == "sqlite":
+        default = os.path.join(os.path.dirname(__file__), "..", "..", "data", "assessments.db")
+        return SqliteAssessmentStore(os.getenv("SQLITE_PATH", default))
     return MemoryAssessmentStore()
 
 

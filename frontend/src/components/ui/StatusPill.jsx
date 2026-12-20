@@ -2,7 +2,8 @@ import { CircleAlert, CircleCheck, CircleX, LoaderCircle, Minus } from 'lucide-r
 
 /**
  * Displays a real connection state. Never hard-code "online".
- * state: 'online' | 'offline' | 'checking' | 'not-configured' | 'planned'
+ * state: 'online' | 'offline' | 'checking' | 'unchecked' | 'unavailable' | 'limited' | 'configured' | 'not-configured' | 'planned'
+ * 'online' must only follow a real, successful request.
  */
 const VARIANTS = {
   online: { cls: 'badge-success', icon: CircleCheck, text: 'Online' },
@@ -12,6 +13,8 @@ const VARIANTS = {
   checking: { cls: 'badge-muted', icon: LoaderCircle, text: 'Checking' },
   'not-configured': { cls: 'badge-warning', icon: CircleAlert, text: 'Not configured' },
   planned: { cls: 'badge-muted', icon: Minus, text: 'Not built yet' },
+  unavailable: { cls: 'badge-muted', icon: Minus, text: 'Unavailable' },
+  unchecked: { cls: 'badge-muted', icon: Minus, text: 'Not checked' },
 };
 
 export default function StatusPill({ state, label }) {
