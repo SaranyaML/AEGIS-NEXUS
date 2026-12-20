@@ -19,7 +19,7 @@ OSRM_URL = "https://router.project-osrm.org/route/v1/driving/{a_lon},{a_lat};{b_
 SOURCE = "osrm"
 _cache = TTLCache(6 * 3600)
 _lock = asyncio.Lock()
-_last = 0.0
+_last = float("-inf")
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

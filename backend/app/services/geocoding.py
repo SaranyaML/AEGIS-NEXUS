@@ -19,7 +19,7 @@ SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 SOURCE = "nominatim"
 _cache = TTLCache(24 * 3600)
 _lock = asyncio.Lock()
-_last_call = 0.0
+_last_call = float("-inf")
 
 KINDS = {
     "country": "Country",

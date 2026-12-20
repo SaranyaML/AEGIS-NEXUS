@@ -333,7 +333,7 @@ async def chat(assistant: Assistant, message: str) -> str:
 
 PROBE_INTERVAL = 600  # seconds; a probe is a real (tiny) model call
 _probe_lock = asyncio.Lock()
-_last_probe = 0.0
+_last_probe = float("-inf")  # not 0.0: monotonic() starts near 0 on a fresh VM
 _last_probe_result: dict[str, Any] = {}
 
 

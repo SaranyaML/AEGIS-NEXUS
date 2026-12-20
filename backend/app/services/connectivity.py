@@ -19,7 +19,7 @@ from app.services.runtime import get_client, record_failure, record_success, sou
 PROBE_INTERVAL = 60  # seconds between real probe rounds; calls inside the window get the last result
 PROBE_TIMEOUT = 12.0  # hard cap per probe, so the System Monitor check always answers promptly
 _lock = asyncio.Lock()
-_last_round = 0.0
+_last_round = float("-inf")  # not 0.0: monotonic() starts near 0 on a freshly booted serverless VM
 _last_result: dict[str, Any] = {}
 
 # Small, cheap, documented endpoints.
