@@ -116,6 +116,8 @@ async def risk(lat: float = Lat, lon: float = Lon, name: str | None = Query(None
 @router.post("/api/risk/batch", tags=["risk"])
 async def risk_batch(body: BatchRiskRequest):
     """Assess up to 12 locations (by coordinates or by name) in one call."""
+    coords = [(i.lat, i.lon) for i in body.locations if i.lat is not None and i.lon is not None]
+    await open_meteo.prefetch_forecasts(coords)  # one Open-Meteo request for all known coordinates
     results = await asyncio.gather(*(assess_named(item.model_dump()) for item in body.locations))
     return {"generated_at": utc_now_iso(), "results": results}
 

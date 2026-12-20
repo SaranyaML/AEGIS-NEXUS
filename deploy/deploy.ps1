@@ -49,6 +49,14 @@ $frontendUrl = "https://$Branch.$appId.amplifyapp.com"
 Write-Host "[deploy] Frontend URL: $frontendUrl"
 
 # ---------- 2. Backend stack ----------
+# Gemini key for JARVIS: read from the git-ignored backend/.env (never printed; NoEcho in CloudFormation).
+$geminiKey = ''
+$envFile = Join-Path $root 'backend\.env'
+if (Test-Path $envFile) {
+    $line = Get-Content $envFile | Where-Object { $_ -match '^GEMINI_API_KEY=' } | Select-Object -Last 1
+    if ($line) { $geminiKey = ($line -split '=', 2)[1].Trim() }
+}
+Write-Host ("[deploy] JARVIS LLM: " + ($(if ($geminiKey) { 'Gemini key found in backend/.env' } else { 'no key, local parser only' })))
 & (Join-Path $PSScriptRoot 'build-backend.ps1')
 $bucket = "aegis-nexus-artifacts-$account-$Region"
 $bucketCheck = & aws s3api head-bucket --bucket $bucket @common 2>&1
@@ -65,7 +73,7 @@ Invoke-Aws cloudformation package --template-file (Join-Path $root 'infrastructu
 Write-Host '[deploy] Deploying CloudFormation stack (first run takes ~2-3 minutes)...'
 Invoke-Aws cloudformation deploy --template-file $packaged --stack-name $StackName `
     --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND `
-    --parameter-overrides "AllowedOrigins=$frontendUrl,http://localhost:5173" `
+    --parameter-overrides "AllowedOrigins=$frontendUrl,http://localhost:5173" "GeminiApiKey=$geminiKey" `
     --no-fail-on-empty-changeset | Out-Host
 $apiUrl = (Invoke-Aws cloudformation describe-stacks --stack-name $StackName `
     --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue | [0]" --output text).Trim()

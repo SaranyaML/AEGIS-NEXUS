@@ -4,6 +4,7 @@ Open-Meteo (https://open-meteo.com) is free for non-commercial use, needs no API
 and is licensed CC BY 4.0 — attribution is shown in the UI.
 """
 
+import asyncio
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -63,14 +64,29 @@ def _key(lat: float, lon: float) -> str:
     return f"{lat:.3f},{lon:.3f}"
 
 
-async def _get_json(url: str, params: dict[str, Any]) -> dict[str, Any]:
-    try:
-        res = await get_client().get(url, params=params)
-    except httpx.HTTPError as exc:
-        record_failure(SOURCE, type(exc).__name__)
-        raise UpstreamError("Weather service is not reachable right now.") from exc
+async def _get_json(url: str, params: dict[str, Any]) -> Any:
+    """GET with one retry on rate limiting (HTTP 429, honouring Retry-After up to 3 s) or a network blip."""
+    for attempt in (1, 2):
+        try:
+            res = await get_client().get(url, params=params)
+        except httpx.HTTPError as exc:
+            if attempt == 1:
+                await asyncio.sleep(1.0)
+                continue
+            record_failure(SOURCE, type(exc).__name__)
+            raise UpstreamError("Weather service is not reachable right now.") from exc
+        if res.status_code == 429 and attempt == 1:
+            try:
+                wait = min(3.0, float(res.headers.get("retry-after", "1.5")))
+            except ValueError:
+                wait = 1.5
+            await asyncio.sleep(wait)
+            continue
+        break
     if res.status_code != 200:
         record_failure(SOURCE, f"HTTP {res.status_code}")
+        if res.status_code == 429:
+            raise UpstreamError("Weather service rate limit reached (HTTP 429). Please try again in a minute.")
         raise UpstreamError(f"Weather service returned an error (HTTP {res.status_code}).")
     record_success(SOURCE)
     return res.json()
@@ -82,28 +98,22 @@ def _rows(block: dict[str, Any], variables: list[str]) -> list[dict[str, Any]]:
     return [{"time": t, **{v: (block.get(v) or [None] * len(times))[i] for v in variables}} for i, t in enumerate(times)]
 
 
-async def fetch_forecast_raw(lat: float, lon: float) -> dict[str, Any]:
-    """Full forecast payload (7 past days + 7 forecast days), cached for a few minutes."""
-    key = _key(lat, lon)
-    cached = _forecast_cache.get(key)
-    if cached:
-        return cached
+def _forecast_params(lats: str, lons: str) -> dict[str, Any]:
+    return {
+        "latitude": lats,
+        "longitude": lons,
+        "current": ",".join(CURRENT_VARS),
+        "hourly": ",".join(HOURLY_VARS),
+        "daily": ",".join(DAILY_VARS),
+        "past_days": PAST_DAYS,
+        "forecast_days": FORECAST_DAYS,
+        "timezone": "auto",
+        "wind_speed_unit": "kmh",
+    }
 
-    data = await _get_json(
-        FORECAST_URL,
-        {
-            "latitude": round(lat, 4),
-            "longitude": round(lon, 4),
-            "current": ",".join(CURRENT_VARS),
-            "hourly": ",".join(HOURLY_VARS),
-            "daily": ",".join(DAILY_VARS),
-            "past_days": PAST_DAYS,
-            "forecast_days": FORECAST_DAYS,
-            "timezone": "auto",
-            "wind_speed_unit": "kmh",
-        },
-    )
-    raw = {
+
+def _shape_forecast(data: dict[str, Any]) -> dict[str, Any]:
+    return {
         "timezone": data.get("timezone"),
         "utc_offset_seconds": data.get("utc_offset_seconds", 0),
         "elevation": data.get("elevation"),
@@ -112,8 +122,44 @@ async def fetch_forecast_raw(lat: float, lon: float) -> dict[str, Any]:
         "daily": _rows(data.get("daily", {}), DAILY_VARS),
         "fetched_at": utc_now_iso(),
     }
+
+
+async def fetch_forecast_raw(lat: float, lon: float) -> dict[str, Any]:
+    """Full forecast payload (7 past days + 7 forecast days), cached for a few minutes."""
+    key = _key(lat, lon)
+    cached = _forecast_cache.get(key)
+    if cached:
+        return cached
+    data = await _get_json(FORECAST_URL, _forecast_params(str(round(lat, 4)), str(round(lon, 4))))
+    raw = _shape_forecast(data)
     _forecast_cache.set(key, raw)
     return raw
+
+
+async def prefetch_forecasts(points: list[tuple[float, float]]) -> None:
+    """Fetch every uncached point in ONE multi-location Open-Meteo request (instead of one request per
+    point), filling the cache that fetch_forecast_raw reads. Failures are left to the per-point calls."""
+    todo = []
+    for lat, lon in points:
+        k = _key(lat, lon)
+        if _forecast_cache.get(k) is None and all(_key(*p) != k for p in todo):
+            todo.append((lat, lon))
+    for i in range(0, len(todo), 20):  # keep URLs short
+        chunk = todo[i : i + 20]
+        if len(chunk) == 1:
+            continue  # a single point is fetched normally
+        try:
+            data = await _get_json(
+                FORECAST_URL,
+                _forecast_params(",".join(str(round(p[0], 4)) for p in chunk), ",".join(str(round(p[1], 4)) for p in chunk)),
+            )
+        except UpstreamError:
+            return
+        items = data if isinstance(data, list) else [data]
+        if len(items) != len(chunk):
+            return
+        for (lat, lon), item in zip(chunk, items):
+            _forecast_cache.set(_key(lat, lon), _shape_forecast(item))
 
 
 def current_local_hour(raw: dict[str, Any]) -> str:

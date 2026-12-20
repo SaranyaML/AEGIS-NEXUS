@@ -257,7 +257,7 @@
   .sidebar,
   .sidebar.is-collapsed {
     width: min(84vw, var(--sidebar-w));
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% - 16px)); /* also clears the 12px floating inset */
     box-shadow: var(--shadow-lg);
     background: var(--surface-solid);
   }

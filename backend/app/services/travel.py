@@ -183,6 +183,7 @@ async def plan_trip(origin: dict, destination: dict, depart_iso: str | None, mod
     for p in points[1:-1]:
         p["label"] = f"km {round(p['km'])}"
 
+    await open_meteo.prefetch_forecasts([(p["lat"], p["lon"]) for p in points])  # one request for all points
     raws = await asyncio.gather(*(open_meteo.fetch_forecast_raw(p["lat"], p["lon"]) for p in points))
     score, details = _route_score(raws, points, depart, duration_min)
 

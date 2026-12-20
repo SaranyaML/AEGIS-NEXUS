@@ -19,6 +19,14 @@
 
 4. **Set a billing alert**: AWS console → Billing → Budgets → Create budget (e.g. $5 monthly, email alert).
 
+## Keys used by the deployment (read from your git-ignored local files)
+
+- `backend/.env` → `GEMINI_API_KEY` is passed to CloudFormation as the `NoEcho` parameter `GeminiApiKey`
+  and stored as an encrypted Lambda environment variable. Without it, JARVIS runs the local parser.
+- `frontend/.env.local` → `VITE_CESIUM_ION_ACCESS_TOKEN` is compiled into the frontend (Cesium tokens are
+  browser tokens). Add the Amplify URL printed by the deploy to the token's **Allowed URLs** in Cesium ion.
+- On AWS, assessments are stored in DynamoDB (`STORAGE_BACKEND=dynamodb`); SQLite is for local use only.
+
 ## Deploy (backend + frontend)
 
 From the repository root:

@@ -13,6 +13,14 @@ Parameters:
   NominatimUserAgent:
     Type: String
     Default: AEGIS-NEXUS/1.0 (Winter Hacks 2026 project)
+  GeminiApiKey:
+    Type: String
+    Default: ''
+    NoEcho: true
+    Description: Google Gemini API key for NEXUS JARVIS (empty = local rule-based parser). Never shown in console or events.
+  GeminiModel:
+    Type: String
+    Default: gemini-3.5-flash-lite
 
 Globals:
   Function:
@@ -64,6 +72,9 @@ Resources:
           ASSESSMENTS_TABLE: !Ref AssessmentsTable
           ALLOWED_ORIGINS: !Ref AllowedOrigins
           NOMINATIM_USER_AGENT: !Ref NominatimUserAgent
+          GEMINI_API_KEY: !Ref GeminiApiKey # encrypted at rest by Lambda (AWS-managed KMS key)
+          GEMINI_MODEL: !Ref GeminiModel
+          LLM_TIMEOUT_SECONDS: '20' # stays inside the 29 s function / 30 s API Gateway limit
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref AssessmentsTable
